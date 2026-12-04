@@ -150,7 +150,8 @@ ifeq ($(platform), libounce)
 	COMMONFLAGS += -D__SWITCH__ -D__SWITCH2__ -DUNIX_PORTABLE -I$(DEVKITPRO)/libounce/include
 	# switch2vars.sh with OUNCE_SHARED=1 (the buildbot) has the specs in
 	# LDFLAGS already; given twice, the linker script is an error
-	LDFLAGS += -shared $(if $(findstring switch_shared.specs,$(LDFLAGS)),,-specs=$(DEVKITPRO)/libounce/switch_shared.specs)
+	SWITCH2_SPECS := $(if $(findstring switch_shared.specs,$(LDFLAGS)),,-specs=$(DEVKITPRO)/libounce/switch_shared.specs)
+	LDFLAGS += -shared $(SWITCH2_SPECS)
 	LDFLAGS += -Wl,-soname,$(TARGET_NAME)_libretro_$(platform).nro -Wl,-Bsymbolic -Wl,--version-script=link.T
 	EXTRA_CMAKE_FLAGS += -DCMAKE_TOOLCHAIN_FILE=$(DEVKITPRO)/libounce/cmake/Switch2.cmake
 	WITH_DYNAREC :=
