@@ -158,6 +158,7 @@ ifeq ($(platform), libounce)
 	WITH_BASSMIDI := 0
 	WITH_FLUIDSYNTH := 0
 	WITH_SDL_SOUND_WRAPPER := 0
+	BUNDLED_AUDIO_CODECS := 0
 	WITH_ALSA_MIDI := 0
 else ifeq ($(platform), osx)
 	COMMONFLAGS += -DC_HAVE_MPROTECT
