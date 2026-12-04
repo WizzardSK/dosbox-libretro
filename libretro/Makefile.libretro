@@ -139,8 +139,9 @@ endif
 ifeq ($(platform), libounce)
 	# Nintendo Switch 2 (libounce): a shared object, made into an NRO by
 	# elf2nro. SDL 1.2 (threads, timers) comes from deps/embedded_sdl as on
-	# Android; no dynarec (code pages are not writable and executable at
-	# once), no BASSMIDI (dlopen), FluidSynth or SDL_sound codecs yet.
+	# Android; the dynrec writes its code through libounce's Jit
+	# (src/cpu/dyn_cache_switch2.h); no BASSMIDI (dlopen), FluidSynth or
+	# SDL_sound codecs yet.
 	include $(DEVKITPRO)/libounce/switch2_cpu.mk
 	CC = $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-gcc
 	CXX = $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-g++
@@ -156,7 +157,7 @@ ifeq ($(platform), libounce)
 	LDFLAGS += -shared $(SWITCH2_SPECS)
 	LDFLAGS += -Wl,-soname,$(TARGET_NAME)_libretro_$(platform).nro -Wl,-Bsymbolic -Wl,--version-script=link.T
 	EXTRA_CMAKE_FLAGS += -DCMAKE_TOOLCHAIN_FILE=$(DEVKITPRO)/libounce/cmake/Switch2.cmake
-	WITH_DYNAREC :=
+	WITH_DYNAREC := arm64
 	WITH_BASSMIDI := 0
 	WITH_FLUIDSYNTH := 0
 	WITH_SDL_SOUND_WRAPPER := 0
