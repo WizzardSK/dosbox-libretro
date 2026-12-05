@@ -105,11 +105,11 @@ host_cnv_char_t *CodePageGuestToHost(const char *s);
 #endif
 #ifdef C_ICONV
 #include "iconvpp.hpp"
-#include "libretro_vfs_redirect.h"
 typedef char16_t test_char_t;
 typedef std::basic_string<test_char_t> test_string;
 typedef std::basic_string<char> test_char;
 #endif
+#include "libretro_vfs_redirect.h"
 int freesizecap = 1;
 int result_errorcode = 0;
 char lastmount = 0;
