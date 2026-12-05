@@ -106,6 +106,10 @@
 #define be64toh(x) OSSwapBigToHostInt64(x)
 #define le64toh(x) OSSwapLittleToHostInt64(x)
 
+#elif defined(__SWITCH__)
+
+#include <endian.h>
+
 #elif defined(__linux__) || defined(__CYGWIN__)
 
 #include <endian.h>

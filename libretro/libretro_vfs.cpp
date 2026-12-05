@@ -73,12 +73,17 @@ static fpos_t f_seek(void *h, fpos_t o, int w) { return (fpos_t)vfs_seek(h, (int
 #else
 static ssize_t c_read(void *h, char *b, size_t n) { return (ssize_t)vfs_read(h, b, n); }
 static ssize_t c_write(void *h, const char *b, size_t n) { return (ssize_t)vfs_write(h, b, n); }
-static int c_seek(void *h, off64_t *o, int w)
+#ifdef __SWITCH__
+typedef off_t lrvfs_off_t; /* newlib: 64 bits */
+#else
+typedef off64_t lrvfs_off_t;
+#endif
+static int c_seek(void *h, lrvfs_off_t *o, int w)
 {
     const int64_t r = vfs_seek(h, (int64_t)*o, w);
     if (r < 0)
         return -1;
-    *o = (off64_t)r;
+    *o = (lrvfs_off_t)r;
     return 0;
 }
 #endif

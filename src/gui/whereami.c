@@ -878,6 +878,22 @@ int WAI_PREFIX(getModulePath)(char* out, int capacity, int* dirname_length) {
     return len;
 }
 
+#elif defined(__SWITCH__)
+
+WAI_FUNCSPEC
+int WAI_PREFIX(getExecutablePath)(char* out, int capacity, int* dirname_length)
+{
+  (void)out; (void)capacity; (void)dirname_length;
+  return -1;
+}
+
+WAI_FUNCSPEC
+int WAI_PREFIX(getModulePath)(char* out, int capacity, int* dirname_length)
+{
+  (void)out; (void)capacity; (void)dirname_length;
+  return -1;
+}
+
 #else
 
 #error unsupported platform

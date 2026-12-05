@@ -28,7 +28,8 @@ include $(DEVKITPRO)/libnx/switch_rules
 TARGET := $(TARGET_NAME)_libretro_$(platform).a
 STATIC_LINKING := 1
 fpic := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE -ffunction-sections
-PLATFORM_DEFINES := -D__SWITCH__ -DHAVE_LIBNX -I$(LIBNX)/include
+PLATFORM_DEFINES := -D__SWITCH__ -DHAVE_LIBNX -I$(CORE_DIR)/libretro/switch/include -I$(LIBNX)/include
+SWITCH_CFLAGS := -include unistd.h -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration
 else ifeq ($(platform), libounce)
 # Nintendo Switch 2 (libounce): a shared object, made into an NRO by elf2nro
 include $(DEVKITPRO)/libounce/switch2_cpu.mk
@@ -37,7 +38,8 @@ CXX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-g++
 AR := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-ar
 TARGET := $(TARGET_NAME)_libretro_$(platform).elf
 fpic := $(SWITCH2_CPU) -mtp=soft -fPIC -ftls-model=initial-exec
-PLATFORM_DEFINES := -D__SWITCH__ -D__SWITCH2__ -I$(DEVKITPRO)/libounce/include
+PLATFORM_DEFINES := -D__SWITCH__ -D__SWITCH2__ -I$(CORE_DIR)/libretro/switch/include -I$(DEVKITPRO)/libounce/include
+SWITCH_CFLAGS := -include unistd.h -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration
 # switch2vars.sh with OUNCE_SHARED=1 (the buildbot) has the specs in
 # LDFLAGS already; given twice, the linker script is an error
 SWITCH2_SPECS := $(if $(findstring switch_shared.specs,$(LDFLAGS)),,-specs=$(DEVKITPRO)/libounce/switch_shared.specs)
@@ -61,7 +63,7 @@ OPT := -O2 -DNDEBUG
 endif
 
 WARN := -w
-CFLAGS += $(fpic) $(OPT) $(DEFINES) $(INCFLAGS) $(WARN)
+CFLAGS += $(fpic) $(OPT) $(DEFINES) $(INCFLAGS) $(WARN) $(SWITCH_CFLAGS)
 CXXFLAGS += $(fpic) $(OPT) $(DEFINES) $(INCFLAGS) $(WARN) -std=gnu++14
 
 OBJECTS := $(SOURCES_CXX:.cpp=.o) $(SOURCES_C:.c=.o)
