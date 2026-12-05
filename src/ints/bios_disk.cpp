@@ -1826,6 +1826,10 @@ void imageDisk::Set_GeometryForHardDisk()
 		uint32_t setSect = bootbuffer.sectorspertrack;
 		uint32_t setHeads = bootbuffer.headcount;
 		uint32_t setCyl = (mbrData.pentry[m].absSectStart + mbrData.pentry[m].partSize) / (setSect * setHeads);
+		/* A drive converted to FAT that holds less than one cylinder (a small
+		   ZIP mounted read-only, eXoWin9x's E:) would get no cylinders at all
+		   and the guest would see no disk */
+		if (setCyl == 0 && ffdd) setCyl = 1;
 		Set_Geometry(setHeads, setCyl, setSect, 512);
         if(image_length == 0) {
             LBA = (uint64_t)setCyl * setHeads * setSect;
