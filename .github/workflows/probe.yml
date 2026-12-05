@@ -1,0 +1,19 @@
+name: libounce probe
+on:
+  push:
+    branches: [probe-libounce]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Headers
+        run: |
+          docker run --rm --user root reallibretroretroarch/libretro-build-libounce-devkitpro bash -c '
+            cd $DEVKITPRO
+            ls libounce/include libounce/include/* | head -80
+            echo ==== virtmem; find . -name "virtmem.h" | head; cat $(find . -name virtmem.h | head -1)
+            echo ==== kaihen; find . -name "kaihen*.h"; cat $(find . -name "kaihen.h" | head -1) | head -300
+            echo ==== svc memory; grep -n "MapPhysicalMemory\|MapMemory\|SetHeapSize\|InfoType_Alias\|InfoType_Aslr\|InfoType_Heap\|MapProcessMemory\|CreateTransferMemory\|MapTransferMemory\|SetMemoryPermission" $(find . -name svc.h | head -2) | head -60
+            echo ==== mman; find . -path "*sys/mman.h" | head; grep -rn "mmap" libounce/include | head -20
+            echo ==== syms; T=devkitA64/bin/aarch64-none-elf; for l in $(find libounce portlibs/switch2 -name "libounce.so*" -o -name "libkaihen*"); do echo $l; $T-nm -D --defined-only $l 2>/dev/null | grep -iE "virtmem|svcMap|svcSetHeap|mmap|kaihen|Reserve" | head -80; done
+          '
