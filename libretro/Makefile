@@ -57,7 +57,7 @@ else ifneq ($(findstring win,$(platform)),)
 TARGET := $(TARGET_NAME)_libretro.dll
 SHARED := -shared -static-libgcc -static-libstdc++ -Wl,--version-script=link.T
 fpic :=
-LIBS += -lwinmm -lws2_32 -lole32 -lgdi32
+LIBS += -lwinmm -lws2_32 -lole32 -lgdi32 -lcomdlg32 -lshlwapi -limm32
 # DOSBox-X spells some Windows headers as MSVC does; MinGW's are lowercase
 PLATFORM_DEFINES := -I$(CORE_DIR)/libretro/win/include
 endif
@@ -86,6 +86,11 @@ SOURCES_CXX += $(CORE_DIR)/libretro/switch/switch_stubs.cpp
 endif
 ifeq ($(findstring win,$(platform)),)
 SOURCES_CXX += $(CORE_DIR)/libretro/stubs.cpp
+endif
+ifneq ($(findstring win,$(platform)),)
+SOURCES_CXX += $(CORE_DIR)/libretro/win/win_stubs.cpp \
+	$(CORE_DIR)/src/dos/cdrom_ioctl_win32.cpp \
+	$(CORE_DIR)/src/dos/cdrom_aspi_win32.cpp
 endif
 OBJECTS := $(SOURCES_CXX:.cpp=.o) $(SOURCES_C:.c=.o)
 

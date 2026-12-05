@@ -110,7 +110,8 @@
 #if defined(WIN32) || defined(_WIN32)
 #undef __WIN32__
 #define __WIN32__	1
-#if !defined(SDL_WIN32_HX_DOS) && !defined(HX_DOS)
+/* libretro: no window, no input method */
+#if !defined(SDL_WIN32_HX_DOS) && !defined(HX_DOS) && !defined(__LIBRETRO__)
 #if defined(__MINGW32__)
 #include <_mingw.h>
 #endif
