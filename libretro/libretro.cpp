@@ -342,9 +342,13 @@ static void emu_entry(void)
     /* closing the content quits without asking */
     args.push_back("-set");
     args.push_back("dosbox quit warning=false");
-    core_option_args(args);
     const std::string ext = content_path.size() > 4 ? lower(content_path.substr(content_path.size() - 4)) : "";
     const bool is_conf = content_path.size() > 5 && lower(content_path.substr(content_path.size() - 5)) == ".conf";
+    /* a configuration as content sets the machine itself (the core's
+     * options would override it: -set wins over -conf; an installed
+     * Windows sees other hardware) */
+    if (!is_conf)
+        core_option_args(args);
     if (ext == ".zip" || ext == ".7z") {
         /* mounted as C: (physfs), the game's program run if it is clear
          * which one; else at the prompt in its folder */
