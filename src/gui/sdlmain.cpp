@@ -8746,6 +8746,7 @@ int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
 
     struct stat st;
 
+#ifndef __LIBRETRO__ /* the core reads and writes no dosbox-x.conf of the user's */
     control->ParseConfigFile(config_combined.c_str());
     if(!control->configfiles.size() && config_combined.size()) {
         control->PrintConfig(config_combined.c_str()); // create a default userconfig file if it doesn't exist
@@ -8754,6 +8755,7 @@ int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
         control->ClearExtraData();
         control->configfiles.clear();
     }
+#endif
 
     if(!control->opt_defaultconf) {
         if(control->opt_userconf) {

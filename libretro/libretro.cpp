@@ -114,12 +114,23 @@ void libretro_present(SDL_Surface *surface)
     frame_new = true;
 }
 
+[[noreturn]] void libretro_emu_exit(const char *why)
+{
+    log_printf(RETRO_LOG_ERROR, "[dosbox-x] %s", why);
+    emu_done = true;
+    for (;;)
+        co_switch(main_thread);
+}
+
 static void emu_entry(void)
 {
     std::vector<std::string> args;
     args.push_back("dosbox-x");
     args.push_back("-fastlaunch");
     args.push_back("-nomenu");
+    /* its own settings, not a dosbox-x.conf of the user's (nor one written) */
+    args.push_back("-defaultconf");
+    args.push_back("-nopromptfolder");
     args.push_back("-set");
     args.push_back("sdl output=surface");
     args.push_back("-set");

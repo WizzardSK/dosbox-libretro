@@ -11,6 +11,11 @@ void libretro_yield(void);
 unsigned libretro_frame_ms(void);
 /* DOSBox-X has drawn a frame into this surface */
 void libretro_present(SDL_Surface *surface);
+/* DOSBox-X has stopped on an error (E_Exit): never returns */
+#ifdef __cplusplus
+[[noreturn]]
+#endif
+void libretro_emu_exit(const char *why);
 #endif
 
 #endif

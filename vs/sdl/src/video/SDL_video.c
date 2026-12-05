@@ -159,6 +159,11 @@ int SDL_VideoInit (const char *driver_name, Uint32 flags)
 	SDL_PixelFormat vformat;
 	Uint32 video_flags;
 
+#ifdef __LIBRETRO__
+	/* dummy is the only driver built in: whatever SDL_VIDEODRIVER says */
+	driver_name = NULL;
+#endif
+
 #if defined(__LINUX__)
 	/* If we're running under X11 or Wayland, do NOT use anything other than the X11 output.
 	 *

@@ -302,6 +302,11 @@ int SDL_AudioInit(const char *driver_name)
 	SDL_AudioDevice *audio;
 	int i = 0, idx;
 
+#ifdef __LIBRETRO__
+	/* dummy is the only driver built in: whatever SDL_AUDIODRIVER says */
+	driver_name = NULL;
+#endif
+
 	/* Check to make sure we don't overwrite 'current_audio' */
 	if ( current_audio != NULL ) {
 		SDL_AudioQuit();

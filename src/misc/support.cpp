@@ -29,6 +29,7 @@
 #include <string>
   
 #include "dosbox.h"
+#include "libretro_dosbox_x.h"
 #include "debug.h"
 #include "logging.h"
 #include "dos_inc.h"
@@ -505,6 +506,10 @@ void E_Exit(const char * format,...) {
 	endwin();
 #endif
 	fprintf(stderr, "E_Exit: %s\n", buf);
+#ifdef __LIBRETRO__
+	/* the frontend's process goes on: the core stops instead */
+	libretro_emu_exit(buf);
+#endif
 	SDL_Quit();
 	if (sdl_wait_on_error()) {
 #if defined(WIN32)
