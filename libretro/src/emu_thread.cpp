@@ -213,3 +213,16 @@ void std::thread::_M_start_thread(std::thread::_State_ptr state, void (*)())
     state.release();
 }
 #endif
+
+#if defined(__SWITCH2__)
+#include <cstdio>
+void switch2Step(const char* what)
+{
+    if (FILE* f = std::fopen("sdmc:/retroarch/dosbox-steps.txt", "a")) {
+        std::fprintf(f, "%s\n", what);
+        std::fclose(f);
+    }
+}
+#else
+void switch2Step(const char*) {}
+#endif

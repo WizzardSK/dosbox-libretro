@@ -1437,6 +1437,7 @@ static void MOUNTZIP_ProgramStart(Program** make)
 static void start_dosbox(const std::string cmd_line)
 {
     markEmuThread();
+    switch2Step("emulation thread started");
     // ZIP content is not a path the shell can run: mount it and change to it.
     const char* const zip_argv[] = {"dosbox", "-c", "MOUNTZIP", "-c", "C:", "-c", "Z:\\ZIPRUN.BAT"};
     const char* const argv[2] = {"dosbox", cmd_line.c_str()};
@@ -1449,6 +1450,7 @@ static void start_dosbox(const std::string cmd_line)
 
     /* Init the configuration system and add default values */
     DOSBOX_Init();
+    switch2Step("DOSBOX_Init done");
 
     // Forcibly load default config if user says so.
     if (const auto default_conf = retro_save_directory / (retro_library_name + ".conf");
@@ -1464,6 +1466,7 @@ static void start_dosbox(const std::string cmd_line)
 
     check_variables();
     control->Init();
+    switch2Step("control->Init done");
     PROGRAMS_MakeFile("MOUNTZIP.COM", MOUNTZIP_ProgramStart);
     PROGRAMS_MakeFile("ZIPMENU.COM", ZIPMENU_ProgramStart);
     PROGRAMS_MakeFile("AUTOMAP.COM", AUTOMAP_ProgramStart);
@@ -1746,6 +1749,7 @@ void retro_deinit()
 
 auto retro_load_game(const retro_game_info* const game) -> bool
 {
+    switch2Step("retro_load_game");
     gfx::pixel_format = RETRO_PIXEL_FORMAT_XRGB8888;
     retro::logDebug("Setting pixel format to RETRO_PIXEL_FORMAT_XRGB8888.");
     if (!environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &gfx::pixel_format)) {
@@ -1757,8 +1761,16 @@ auto retro_load_game(const retro_game_info* const game) -> bool
 
     if (game && game->path) {
         try {
+#if defined(__SWITCH2__)
+            // Switch 2: the frontend's paths are absolute already; canonical()
+            // (realpath on newlib) is a suspect for the crash right after the
+            // content was loaded
+            load_path = std::filesystem::path(game->path).make_preferred();
+            switch2Step("content path taken");
+#else
             load_path =
                 std::filesystem::canonical(std::filesystem::path(game->path)).make_preferred();
+#endif
             game_path = load_path;
         }
         catch (const std::filesystem::filesystem_error& e) {
@@ -1795,6 +1807,7 @@ auto retro_load_game(const retro_game_info* const game) -> bool
     }
     content_year = year_from_path(from_u8string(game_path.u8string()));
 
+    switch2Step("starting the emulation thread");
     emu_thread = std::thread(start_dosbox, from_u8string(load_path.u8string()));
     // Run dosbox until it sets its initial video mode.
     while (switchThread() != ThreadSwitchReason::VideoModeChange && !dosbox_exit)
@@ -1818,6 +1831,11 @@ auto retro_load_game_special(
 
 void retro_run()
 {
+    static bool first_run = true;
+    if (first_run) {
+        first_run = false;
+        switch2Step("first retro_run");
+    }
     if (dosbox_exit) {
         if (emu_thread.joinable()) {
             switchThread();

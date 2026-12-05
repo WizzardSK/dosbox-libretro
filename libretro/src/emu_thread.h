@@ -68,3 +68,8 @@ You should have received a copy of the GNU General Public License along with
 DOSBox-core. If not, see <https://www.gnu.org/licenses/>.
 
 */
+
+/* Switch 2: appends a line to sdmc:/retroarch/dosbox-steps.txt (RetroArch's
+ * log loses its end when the core crashes); a no-op elsewhere.
+ */
+void switch2Step(const char* what);
