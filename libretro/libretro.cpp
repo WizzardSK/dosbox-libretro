@@ -27,6 +27,14 @@
 #include "libretro_dosbox_x.h"
 #include "libretro_vfs.h"
 
+/* src/hardware/joystick.cpp (Bitu as libretro/config.h has it) */
+void JOYSTICK_Enable(uintptr_t which, bool enabled);
+void JOYSTICK_Button(uintptr_t which, uintptr_t num, bool pressed);
+void JOYSTICK_Move_X(uintptr_t which, float x);
+void JOYSTICK_Move_Y(uintptr_t which, float y);
+/* src/ints/int10_memory.cpp: the 8x8 font, for the on-screen keyboard */
+extern uint8_t int10_font_08[256 * 8];
+
 int dosbox_main(int argc, char *argv[]);
 void MIXER_LibretroPull(int16_t *out, unsigned frames);
 unsigned MIXER_LibretroRate(void);
@@ -171,11 +179,26 @@ static const CoreOption core_options[] = {
     { "dosbox_x_gus", "gus gus", "Gravis Ultrasound (restart); false|true" },
 };
 
+/* The core's own options (not DOSBox-X settings) */
+static const retro_variable pad_options[] = {
+    { "dosbox_x_joystick", "Gamepad as joystick (left stick, A and B); enabled|disabled" },
+};
+
+static bool option_on(const char *key, bool def)
+{
+    retro_variable var = { key, nullptr };
+    if (!environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) || !var.value)
+        return def;
+    return strcmp(var.value, "enabled") == 0;
+}
+
 static void set_core_options(retro_environment_t cb)
 {
     std::vector<retro_variable> vars;
     for (const auto &o : core_options)
         vars.push_back({ o.key, o.desc });
+    for (const auto &o : pad_options)
+        vars.push_back(o);
     vars.push_back({ nullptr, nullptr });
     cb(RETRO_ENVIRONMENT_SET_VARIABLES, vars.data());
 }
@@ -423,6 +446,367 @@ static void poll_mouse(void)
     }
 }
 
+
+/* ---- gamepad ----
+ *
+ * Port 1's gamepad: the left stick and A/B are the PC joystick (when on),
+ * the D-pad the arrow keys, Start Enter, Select Esc, X Space, Y Left Ctrl,
+ * L1 Left Alt, R1 Left Shift, the right stick the mouse with L2/R2 its
+ * buttons, and L3 the on-screen keyboard. Without the joystick, A is the
+ * keypad's Enter and B Backspace. */
+
+static bool pad_key_down[RETROK_LAST];
+static bool joystick_on = true;
+
+/* a key held by the gamepad or the on-screen keyboard; a key the
+ * keyboard holds is left to the keyboard */
+static void pad_key(unsigned code, bool down)
+{
+    if (pad_key_down[code] == down)
+        return;
+    pad_key_down[code] = down;
+    if (key_down[code])
+        return;
+    push_key(code, down);
+}
+
+static void push_mouse_button(Uint8 button, bool down)
+{
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+    ev.button.button = button;
+    ev.button.state = down ? SDL_PRESSED : SDL_RELEASED;
+    SDL_PushEvent(&ev);
+}
+
+/* ---- on-screen keyboard ---- */
+
+struct OskKey {
+    const char *label;
+    unsigned code;
+    unsigned w; /* in half key widths, 30 to a row */
+};
+
+static const OskKey osk_row0[] = {
+    { "Esc", RETROK_ESCAPE, 2 }, { "F1", RETROK_F1, 2 }, { "F2", RETROK_F2, 2 }, { "F3", RETROK_F3, 2 },
+    { "F4", RETROK_F4, 2 }, { "F5", RETROK_F5, 2 }, { "F6", RETROK_F6, 2 }, { "F7", RETROK_F7, 2 },
+    { "F8", RETROK_F8, 2 }, { "F9", RETROK_F9, 2 }, { "F10", RETROK_F10, 2 }, { "F11", RETROK_F11, 2 },
+    { "F12", RETROK_F12, 2 }, { "Del", RETROK_DELETE, 4 },
+};
+static const OskKey osk_row1[] = {
+    { "`", RETROK_BACKQUOTE, 2 }, { "1", RETROK_1, 2 }, { "2", RETROK_2, 2 }, { "3", RETROK_3, 2 },
+    { "4", RETROK_4, 2 }, { "5", RETROK_5, 2 }, { "6", RETROK_6, 2 }, { "7", RETROK_7, 2 },
+    { "8", RETROK_8, 2 }, { "9", RETROK_9, 2 }, { "0", RETROK_0, 2 }, { "-", RETROK_MINUS, 2 },
+    { "=", RETROK_EQUALS, 2 }, { "Bksp", RETROK_BACKSPACE, 4 },
+};
+static const OskKey osk_row2[] = {
+    { "Tab", RETROK_TAB, 3 }, { "Q", RETROK_q, 2 }, { "W", RETROK_w, 2 }, { "E", RETROK_e, 2 },
+    { "R", RETROK_r, 2 }, { "T", RETROK_t, 2 }, { "Y", RETROK_y, 2 }, { "U", RETROK_u, 2 },
+    { "I", RETROK_i, 2 }, { "O", RETROK_o, 2 }, { "P", RETROK_p, 2 }, { "[", RETROK_LEFTBRACKET, 2 },
+    { "]", RETROK_RIGHTBRACKET, 2 }, { "\\", RETROK_BACKSLASH, 3 },
+};
+static const OskKey osk_row3[] = {
+    { "Caps", RETROK_CAPSLOCK, 4 }, { "A", RETROK_a, 2 }, { "S", RETROK_s, 2 }, { "D", RETROK_d, 2 },
+    { "F", RETROK_f, 2 }, { "G", RETROK_g, 2 }, { "H", RETROK_h, 2 }, { "J", RETROK_j, 2 },
+    { "K", RETROK_k, 2 }, { "L", RETROK_l, 2 }, { ";", RETROK_SEMICOLON, 2 }, { "'", RETROK_QUOTE, 2 },
+    { "Enter", RETROK_RETURN, 4 },
+};
+static const OskKey osk_row4[] = {
+    { "Shift", RETROK_LSHIFT, 5 }, { "Z", RETROK_z, 2 }, { "X", RETROK_x, 2 }, { "C", RETROK_c, 2 },
+    { "V", RETROK_v, 2 }, { "B", RETROK_b, 2 }, { "N", RETROK_n, 2 }, { "M", RETROK_m, 2 },
+    { ",", RETROK_COMMA, 2 }, { ".", RETROK_PERIOD, 2 }, { "/", RETROK_SLASH, 2 }, { "Shift", RETROK_RSHIFT, 5 },
+};
+static const OskKey osk_row5[] = {
+    { "Ctrl", RETROK_LCTRL, 4 }, { "Alt", RETROK_LALT, 3 }, { "Space", RETROK_SPACE, 12 },
+    { "Alt", RETROK_RALT, 3 }, { "\x1b", RETROK_LEFT, 2 }, { "\x18", RETROK_UP, 2 },
+    { "\x19", RETROK_DOWN, 2 }, { "\x1a", RETROK_RIGHT, 2 },
+};
+
+struct OskRow {
+    const OskKey *keys;
+    unsigned n;
+};
+#define OSK_ROW(r) { r, sizeof(r) / sizeof(r[0]) }
+static const OskRow osk_rows[] = {
+    OSK_ROW(osk_row0), OSK_ROW(osk_row1), OSK_ROW(osk_row2),
+    OSK_ROW(osk_row3), OSK_ROW(osk_row4), OSK_ROW(osk_row5),
+};
+#define OSK_ROWS (sizeof(osk_rows) / sizeof(osk_rows[0]))
+
+static bool osk_visible;
+static unsigned osk_row = 3, osk_col = 1;
+static unsigned osk_pressed;      /* the key A holds down, 0 none */
+static bool osk_latched[RETROK_LAST]; /* modifiers kept down until pressed again */
+static std::vector<uint32_t> osk_frame;
+
+static bool osk_is_modifier(unsigned code)
+{
+    return code == RETROK_LSHIFT || code == RETROK_RSHIFT || code == RETROK_LCTRL ||
+           code == RETROK_LALT || code == RETROK_RALT;
+}
+
+/* the center of a key, in half key widths times two */
+static unsigned osk_center(unsigned row, unsigned col)
+{
+    unsigned x = 0;
+    for (unsigned i = 0; i < col; i++)
+        x += osk_rows[row].keys[i].w;
+    return 2 * x + osk_rows[row].keys[col].w;
+}
+
+static void osk_move(int dx, int dy)
+{
+    if (dx) {
+        const int n = (int)osk_rows[osk_row].n;
+        osk_col = (unsigned)(((int)osk_col + dx + n) % n);
+    }
+    if (dy) {
+        const unsigned c = osk_center(osk_row, osk_col);
+        osk_row = (unsigned)(((int)osk_row + dy + (int)OSK_ROWS) % (int)OSK_ROWS);
+        unsigned best = 0, best_d = ~0u;
+        for (unsigned i = 0; i < osk_rows[osk_row].n; i++) {
+            const unsigned ci = osk_center(osk_row, i);
+            const unsigned d = ci > c ? ci - c : c - ci;
+            if (d < best_d) {
+                best_d = d;
+                best = i;
+            }
+        }
+        osk_col = best;
+    }
+}
+
+static void osk_release_all(void)
+{
+    if (osk_pressed) {
+        pad_key(osk_pressed, false);
+        osk_pressed = 0;
+    }
+    for (unsigned c = 0; c < RETROK_LAST; c++)
+        if (osk_latched[c]) {
+            osk_latched[c] = false;
+            pad_key(c, false);
+        }
+}
+
+static void osk_press(bool down)
+{
+    const unsigned code = osk_rows[osk_row].keys[osk_col].code;
+    if (osk_is_modifier(code)) {
+        if (down) {
+            osk_latched[code] = !osk_latched[code];
+            pad_key(code, osk_latched[code]);
+        }
+        return;
+    }
+    if (down) {
+        osk_pressed = code;
+        pad_key(code, true);
+    } else if (osk_pressed) {
+        pad_key(osk_pressed, false);
+        osk_pressed = 0;
+        /* a latched modifier applies to one key */
+        for (unsigned c = 0; c < RETROK_LAST; c++)
+            if (osk_latched[c]) {
+                osk_latched[c] = false;
+                pad_key(c, false);
+            }
+    }
+}
+
+static void osk_fill(unsigned x0, unsigned y0, unsigned w, unsigned h, uint32_t color, bool blend)
+{
+    for (unsigned y = y0; y < y0 + h && y < frame_h; y++)
+        for (unsigned x = x0; x < x0 + w && x < frame_w; x++) {
+            uint32_t &p = osk_frame[(size_t)y * frame_w + x];
+            p = blend ? ((p >> 2) & 0x3f3f3f) + color : color;
+        }
+}
+
+static void osk_text(unsigned x0, unsigned y0, unsigned max_w, const char *s, unsigned scale, uint32_t color)
+{
+    const unsigned len = (unsigned)strlen(s);
+    unsigned tw = len * 8 * scale;
+    unsigned chars = len;
+    while (tw > max_w && chars > 1) {
+        chars--;
+        tw = chars * 8 * scale;
+    }
+    const unsigned left = x0 + (max_w > tw ? (max_w - tw) / 2 : 0);
+    for (unsigned i = 0; i < chars; i++) {
+        const uint8_t *g = &int10_font_08[(uint8_t)s[i] * 8];
+        for (unsigned gy = 0; gy < 8 * scale; gy++)
+            for (unsigned gx = 0; gx < 8 * scale; gx++)
+                if (g[gy / scale] & (0x80 >> (gx / scale))) {
+                    const unsigned x = left + i * 8 * scale + gx, y = y0 + gy;
+                    if (x < frame_w && y < frame_h)
+                        osk_frame[(size_t)y * frame_w + x] = color;
+                }
+    }
+}
+
+/* The keyboard over the bottom of the frame */
+static void osk_draw(void)
+{
+    osk_frame = frame;
+    const unsigned scale = frame_w >= 600 ? 2 : 1;
+    const unsigned row_h = 12 * scale;
+    const unsigned half = frame_w / 30;
+    const unsigned total_h = row_h * OSK_ROWS + 2 * scale;
+    if (frame_h < total_h || half == 0)
+        return;
+    const unsigned top = frame_h - total_h;
+    const unsigned left = (frame_w - half * 30) / 2;
+    osk_fill(0, top, frame_w, total_h, 0x101010, true);
+    for (unsigned r = 0; r < OSK_ROWS; r++) {
+        unsigned x = left;
+        const unsigned y = top + scale + r * row_h;
+        for (unsigned c = 0; c < osk_rows[r].n; c++) {
+            const OskKey &k = osk_rows[r].keys[c];
+            const unsigned w = k.w * half;
+            const bool sel = r == osk_row && c == osk_col;
+            const bool held = osk_latched[k.code] || (osk_pressed && osk_pressed == k.code);
+            const uint32_t bg = sel ? 0xe0c040 : held ? 0x40a040 : 0x404040;
+            osk_fill(x + scale, y + scale, w - 2 * scale, row_h - 2 * scale, bg, false);
+            osk_text(x + scale, y + 2 * scale, w - 2 * scale, k.label, scale, sel ? 0x000000 : 0xffffff);
+            x += w;
+        }
+    }
+}
+
+/* Repeat of a held direction: at once, then after 15 frames every 4 */
+static bool osk_repeat(bool down, unsigned &held)
+{
+    if (!down) {
+        held = 0;
+        return false;
+    }
+    held++;
+    return held == 1 || (held > 15 && (held - 15) % 4 == 0);
+}
+
+static int16_t pad_prev[16];
+
+static bool pad_pressed(unsigned id, const int16_t *now)
+{
+    return now[id] && !pad_prev[id];
+}
+
+static void poll_pad(void)
+{
+    int16_t now[16];
+    for (unsigned id = 0; id < 16; id++)
+        now[id] = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, id);
+
+    /* L3: the on-screen keyboard on and off */
+    if (pad_pressed(RETRO_DEVICE_ID_JOYPAD_L3, now)) {
+        osk_visible = !osk_visible;
+        if (!osk_visible)
+            osk_release_all();
+    }
+
+    static const struct { unsigned id, code; } keys[] = {
+        { RETRO_DEVICE_ID_JOYPAD_UP, RETROK_UP }, { RETRO_DEVICE_ID_JOYPAD_DOWN, RETROK_DOWN },
+        { RETRO_DEVICE_ID_JOYPAD_LEFT, RETROK_LEFT }, { RETRO_DEVICE_ID_JOYPAD_RIGHT, RETROK_RIGHT },
+        { RETRO_DEVICE_ID_JOYPAD_START, RETROK_RETURN }, { RETRO_DEVICE_ID_JOYPAD_SELECT, RETROK_ESCAPE },
+        { RETRO_DEVICE_ID_JOYPAD_X, RETROK_SPACE }, { RETRO_DEVICE_ID_JOYPAD_Y, RETROK_LCTRL },
+        { RETRO_DEVICE_ID_JOYPAD_L, RETROK_LALT }, { RETRO_DEVICE_ID_JOYPAD_R, RETROK_LSHIFT },
+    };
+
+    if (osk_visible) {
+        /* the pad drives the keyboard: its own keys up */
+        for (const auto &k : keys)
+            pad_key(k.code, false);
+        static unsigned held_up, held_down, held_left, held_right;
+        const int ax = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
+        const int ay = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y);
+        if (osk_repeat(now[RETRO_DEVICE_ID_JOYPAD_UP] || ay < -16000, held_up)) osk_move(0, -1);
+        if (osk_repeat(now[RETRO_DEVICE_ID_JOYPAD_DOWN] || ay > 16000, held_down)) osk_move(0, 1);
+        if (osk_repeat(now[RETRO_DEVICE_ID_JOYPAD_LEFT] || ax < -16000, held_left)) osk_move(-1, 0);
+        if (osk_repeat(now[RETRO_DEVICE_ID_JOYPAD_RIGHT] || ax > 16000, held_right)) osk_move(1, 0);
+        if (pad_pressed(RETRO_DEVICE_ID_JOYPAD_A, now))
+            osk_press(true);
+        else if (!now[RETRO_DEVICE_ID_JOYPAD_A] && pad_prev[RETRO_DEVICE_ID_JOYPAD_A])
+            osk_press(false);
+        /* B closes it */
+        if (pad_pressed(RETRO_DEVICE_ID_JOYPAD_B, now)) {
+            osk_visible = false;
+            osk_release_all();
+        }
+        if (joystick_on) {
+            JOYSTICK_Move_X(0, 0.0f);
+            JOYSTICK_Move_Y(0, 0.0f);
+            JOYSTICK_Button(0, 0, false);
+            JOYSTICK_Button(0, 1, false);
+        }
+        memcpy(pad_prev, now, sizeof(pad_prev));
+        return;
+    }
+
+    for (const auto &k : keys)
+        pad_key(k.code, now[k.id] != 0);
+
+    if (joystick_on) {
+        JOYSTICK_Enable(0, true);
+        const int ax = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
+        const int ay = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y);
+        JOYSTICK_Move_X(0, ax / 32768.0f);
+        JOYSTICK_Move_Y(0, ay / 32768.0f);
+        JOYSTICK_Button(0, 0, now[RETRO_DEVICE_ID_JOYPAD_A] != 0);
+        JOYSTICK_Button(0, 1, now[RETRO_DEVICE_ID_JOYPAD_B] != 0);
+    } else {
+        pad_key(RETROK_KP_ENTER, now[RETRO_DEVICE_ID_JOYPAD_A] != 0);
+        pad_key(RETROK_BACKSPACE, now[RETRO_DEVICE_ID_JOYPAD_B] != 0);
+    }
+
+    /* the right stick moves the mouse, L2 and R2 its buttons */
+    const int rx = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X);
+    const int ry = input_state_cb(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_Y);
+    const int dz = 6000;
+    if (rx > dz || rx < -dz || ry > dz || ry < -dz) {
+        SDL_Event ev;
+        memset(&ev, 0, sizeof(ev));
+        ev.type = SDL_MOUSEMOTION;
+        ev.motion.xrel = (Sint16)((rx > dz || rx < -dz) ? rx / 4096 : 0);
+        ev.motion.yrel = (Sint16)((ry > dz || ry < -dz) ? ry / 4096 : 0);
+        SDL_PushEvent(&ev);
+    }
+    if (now[RETRO_DEVICE_ID_JOYPAD_L2] != pad_prev[RETRO_DEVICE_ID_JOYPAD_L2])
+        push_mouse_button(SDL_BUTTON_LEFT, now[RETRO_DEVICE_ID_JOYPAD_L2] != 0);
+    if (now[RETRO_DEVICE_ID_JOYPAD_R2] != pad_prev[RETRO_DEVICE_ID_JOYPAD_R2])
+        push_mouse_button(SDL_BUTTON_RIGHT, now[RETRO_DEVICE_ID_JOYPAD_R2] != 0);
+
+    memcpy(pad_prev, now, sizeof(pad_prev));
+}
+
+static void set_input_descriptors(void)
+{
+    static const retro_input_descriptor desc[] = {
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Up arrow" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Down arrow" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Left arrow" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Right arrow" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Joystick button 1 (or Enter) / on-screen keyboard: press" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "Joystick button 2 (or Backspace) / on-screen keyboard: close" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X, "Space" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y, "Left Ctrl" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L, "Left Alt" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R, "Left Shift" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L2, "Mouse left button" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2, "Mouse right button" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3, "On-screen keyboard" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START, "Enter" },
+        { 0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT, "Esc" },
+        { 0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "Joystick X" },
+        { 0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y, "Joystick Y" },
+        { 0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X, "Mouse X" },
+        { 0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_Y, "Mouse Y" },
+        { 0, 0, 0, 0, nullptr },
+    };
+    environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, (void *)desc);
+}
+
 /* ---- libretro API ---- */
 
 RETRO_API unsigned retro_api_version(void)
@@ -496,6 +880,8 @@ RETRO_API bool retro_load_game(const struct retro_game_info *game)
 {
     static retro_keyboard_callback kb = { keyboard_event };
     environ_cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &kb);
+    set_input_descriptors();
+    joystick_on = option_on("dosbox_x_joystick", true);
     enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_XRGB8888;
     if (!environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt))
         return false;
@@ -541,6 +927,7 @@ RETRO_API void retro_run(void)
 {
     input_poll_cb();
     poll_mouse();
+    poll_pad();
 
     if (!emu_done)
         co_switch(emu_thread);
@@ -556,7 +943,11 @@ RETRO_API void retro_run(void)
         struct retro_game_geometry geom = { frame_w, frame_h, 1920, 1200, 4.0f / 3.0f };
         environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geom);
     }
-    if (frame_new || frame.empty()) {
+    if (osk_visible && !frame.empty()) {
+        frame_new = false;
+        osk_draw();
+        video_cb(osk_frame.data(), frame_w, frame_h, frame_w * 4);
+    } else if (frame_new || frame.empty()) {
         frame_new = false;
         video_cb(frame.data(), frame_w, frame_h, frame_w * 4);
     } else {
