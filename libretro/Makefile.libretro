@@ -156,6 +156,10 @@ ifeq ($(platform), libounce)
 	SWITCH2_SPECS := $(if $(findstring switch_shared.specs,$(LDFLAGS)),,-specs=$(DEVKITPRO)/libounce/switch_shared.specs)
 	LDFLAGS += -shared $(SWITCH2_SPECS)
 	LDFLAGS += -Wl,-soname,$(TARGET_NAME)_libretro_$(platform).nro -Wl,-Bsymbolic -Wl,--version-script=link.T
+	# RetroArch loads the core, unloads it and loads it again; a static
+	# initialiser crashed on that second load. Kept loaded, the second
+	# dlopen gets the same copy, initialised once.
+	LDFLAGS += -Wl,-z,nodelete
 	EXTRA_CMAKE_FLAGS += -DCMAKE_TOOLCHAIN_FILE=$(DEVKITPRO)/libounce/cmake/Switch2.cmake
 	WITH_DYNAREC := arm64
 	WITH_BASSMIDI := 0

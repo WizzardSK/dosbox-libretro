@@ -2009,3 +2009,11 @@ You should have received a copy of the GNU General Public License along with
 DOSBox-core. If not, see <https://www.gnu.org/licenses/>.
 
 */
+
+#if defined(__SWITCH2__)
+// after the static initialisers of this file
+__attribute__((constructor)) static void switch2StepLibretroInit()
+{
+    switch2Step("static initialisers of libretro.cpp done");
+}
+#endif
