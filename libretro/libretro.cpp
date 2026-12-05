@@ -123,6 +123,44 @@ void libretro_present(SDL_Surface *surface)
         co_switch(main_thread);
 }
 
+/* ---- core options: DOSBox-X settings, set when the content starts ---- */
+
+struct CoreOption {
+    const char *key;
+    const char *setting; /* "section key" for -set */
+    const char *desc;    /* "Label; default|value|..." */
+};
+
+static const CoreOption core_options[] = {
+    { "dosbox_x_machine", "dosbox machine",
+      "Machine (restart); svga_s3|vgaonly|svga_et4000|svga_paradise|ega|cga|tandy|pcjr|hercules|pc98" },
+    { "dosbox_x_memsize", "dosbox memsize", "Memory in MB (restart); 16|1|2|4|8|32|64|128|256|512" },
+    { "dosbox_x_core", "cpu core", "CPU core (restart); auto|dynamic|normal|simple" },
+    { "dosbox_x_cycles", "cpu cycles", "CPU cycles (restart); auto|max|3000|8000|20000|50000|100000|200000" },
+    { "dosbox_x_sbtype", "sblaster sbtype", "Sound Blaster (restart); sb16|sbpro2|sb2|sb1|gb|ess1688|none" },
+    { "dosbox_x_gus", "gus gus", "Gravis Ultrasound (restart); false|true" },
+};
+
+static void set_core_options(retro_environment_t cb)
+{
+    std::vector<retro_variable> vars;
+    for (const auto &o : core_options)
+        vars.push_back({ o.key, o.desc });
+    vars.push_back({ nullptr, nullptr });
+    cb(RETRO_ENVIRONMENT_SET_VARIABLES, vars.data());
+}
+
+static void core_option_args(std::vector<std::string> &args)
+{
+    for (const auto &o : core_options) {
+        retro_variable var = { o.key, nullptr };
+        if (!environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) || !var.value)
+            continue;
+        args.push_back("-set");
+        args.push_back(std::string(o.setting) + "=" + var.value);
+    }
+}
+
 /* ---- ZIP content ---- */
 
 /* The file names in a ZIP's central directory */
@@ -251,6 +289,7 @@ static void emu_entry(void)
     /* closing the content quits without asking */
     args.push_back("-set");
     args.push_back("dosbox quit warning=false");
+    core_option_args(args);
     const std::string ext = content_path.size() > 4 ? lower(content_path.substr(content_path.size() - 4)) : "";
     if (ext == ".zip" || ext == ".7z") {
         /* mounted as C: (physfs), the game's program run if it is clear
@@ -361,6 +400,7 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
         log_cb = logging.log;
     bool no_game = true;
     cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
+    set_core_options(cb);
 }
 
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
