@@ -22,6 +22,10 @@ LIBS += -lpthread -lm -ldl
 else ifeq ($(platform), osx)
 TARGET := $(TARGET_NAME)_libretro.dylib
 SHARED := -dynamiclib
+# DOSBox-X's macOS code: CoreMIDI/CoreAudio MIDI, keyboard layout, displays
+LIBS += -framework CoreFoundation -framework CoreServices -framework CoreGraphics \
+        -framework AudioToolbox -framework AudioUnit -framework CoreMIDI -framework Carbon
+PLATFORM_DEFINES := -DHAVE_POSIX_MEMALIGN=1
 else ifeq ($(platform), libnx)
 # Nintendo Switch (libnx): a static core linked into RetroArch
 include $(DEVKITPRO)/libnx/switch_rules
@@ -79,6 +83,9 @@ CXXFLAGS += $(fpic) $(OPT) $(DEFINES) $(INCFLAGS) $(WARN) -std=gnu++14
 
 ifneq ($(filter libnx libounce,$(platform)),)
 SOURCES_CXX += $(CORE_DIR)/libretro/switch/switch_stubs.cpp
+endif
+ifeq ($(findstring win,$(platform)),)
+SOURCES_CXX += $(CORE_DIR)/libretro/stubs.cpp
 endif
 OBJECTS := $(SOURCES_CXX:.cpp=.o) $(SOURCES_C:.c=.o)
 

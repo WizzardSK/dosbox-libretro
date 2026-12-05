@@ -6,7 +6,6 @@
 #include <signal.h>
 #include <sys/stat.h>
 #include <sys/types.h>
-#include "../../src/hardware/serialport/libserial.h"
 
 #define WEAK __attribute__((weak))
 
@@ -36,9 +35,3 @@ WEAK int pclose(FILE *) { return -1; }
 WEAK int pthread_sigmask(int, const sigset_t *, sigset_t *) { return 0; }
 
 } // extern "C"
-
-/* no serial ports */
-WEAK bool SERIAL_open(const char *, COMPORT *) { return false; }
-WEAK void SERIAL_close(COMPORT) {}
-WEAK bool SERIAL_sendchar(COMPORT, char) { return false; }
-WEAK bool SERIAL_setCommParameters(COMPORT, int, char, int, int) { return false; }
