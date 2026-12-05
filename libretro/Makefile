@@ -66,6 +66,9 @@ WARN := -w
 CFLAGS += $(fpic) $(OPT) $(DEFINES) $(INCFLAGS) $(WARN) $(SWITCH_CFLAGS)
 CXXFLAGS += $(fpic) $(OPT) $(DEFINES) $(INCFLAGS) $(WARN) -std=gnu++14
 
+ifneq ($(filter libnx libounce,$(platform)),)
+SOURCES_CXX += $(CORE_DIR)/libretro/switch/switch_stubs.cpp
+endif
 OBJECTS := $(SOURCES_CXX:.cpp=.o) $(SOURCES_C:.c=.o)
 
 all: $(TARGET)
