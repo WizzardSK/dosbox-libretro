@@ -51,6 +51,7 @@
 #include <string.h>
 #include <ctime>
 #include <unistd.h>
+#include <chrono>
 #include "dosbox.h"
 #include "libretro_dosbox_x.h"
 #if defined(C_DEBUG) && defined(C_DOSBOX_AGENT)
@@ -572,11 +573,42 @@ static Bitu Normal_Loop(void) {
 
 void increaseticks() { //Make it return ticksRemain and set it in the function above to remove the global variable.
 #ifdef __LIBRETRO__
-    /* the frontend paces the emulation: one frame's worth of emulated
-     * time per retro_run, nothing measured or slept here */
-    libretro_yield();
-    ticksRemain = libretro_frame_ms();
-    ticksLast = GetTicks();
+    /* The frontend paces the emulation: one frame's worth of emulated time
+     * per retro_run, nothing slept here. With cycles auto/max, the cycles
+     * follow the time the emulation itself takes (not the frontend's
+     * waits): about 80% of the emulated time, adjusted every 250 ms */
+    {
+        static std::chrono::steady_clock::time_point resumed;
+        static bool measuring = false;
+        static int64_t busy_us = 0, sched_ms = 0;
+        if (measuring)
+            busy_us += std::chrono::duration_cast<std::chrono::microseconds>(
+                           std::chrono::steady_clock::now() - resumed).count();
+        libretro_yield();
+        resumed = std::chrono::steady_clock::now();
+        measuring = true;
+        ticksRemain = libretro_frame_ms();
+        ticksLast = GetTicks();
+        if (ticksLocked || !CPU_CycleAutoAdjust || CPU_SkipCycleAutoAdjust) {
+            busy_us = sched_ms = 0;
+            return;
+        }
+        sched_ms += (int64_t)ticksRemain;
+        if (sched_ms < 250)
+            return;
+        const double target = sched_ms * 1000.0 * 0.8 * (CPU_CyclePercUsed / 100.0);
+        double factor = busy_us > 0 ? target / (double)busy_us : 4.0;
+        if (factor > 4.0) factor = 4.0;
+        if (factor < 0.25) factor = 0.25;
+        int64_t new_cmax = (int64_t)(CPU_CycleMax * factor);
+        if (new_cmax < CPU_CYCLES_LOWER_LIMIT) new_cmax = CPU_CYCLES_LOWER_LIMIT;
+        if (CPU_CycleLimit > 0 && new_cmax > CPU_CycleLimit) new_cmax = CPU_CycleLimit;
+        else if (new_cmax > 2000000) new_cmax = 2000000;
+        RDTSC_rebase();
+        CPU_CycleMax = (int32_t)new_cmax;
+        CPU_IODelayRemoved = 0;
+        busy_us = sched_ms = 0;
+    }
     return;
 #endif
     static int32_t lastsleepDone = -1;
