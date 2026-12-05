@@ -136,7 +136,7 @@ static const CoreOption core_options[] = {
       "Machine (restart); svga_s3|vgaonly|svga_et4000|svga_paradise|ega|cga|tandy|pcjr|hercules|pc98" },
     { "dosbox_x_memsize", "dosbox memsize", "Memory in MB (restart); 16|1|2|4|8|32|64|128|256|512" },
     { "dosbox_x_core", "cpu core", "CPU core (restart); auto|dynamic|normal|simple" },
-    { "dosbox_x_cycles", "cpu cycles", "CPU cycles (restart); auto|max|3000|8000|20000|50000|100000|200000" },
+    { "dosbox_x_cycles", "cpu cycles", "CPU cycles (restart); max|auto|3000|8000|20000|50000|100000|200000" },
     { "dosbox_x_sbtype", "sblaster sbtype", "Sound Blaster (restart); sb16|sbpro2|sb2|sb1|gb|ess1688|none" },
     { "dosbox_x_gus", "gus gus", "Gravis Ultrasound (restart); false|true" },
 };
