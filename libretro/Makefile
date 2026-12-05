@@ -38,7 +38,7 @@ CXX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-g++
 AR := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-ar
 TARGET := $(TARGET_NAME)_libretro_$(platform).elf
 fpic := $(SWITCH2_CPU) -mtp=soft -fPIC -ftls-model=initial-exec
-PLATFORM_DEFINES := -D__SWITCH__ -D__SWITCH2__ -I$(CORE_DIR)/libretro/switch/include -I$(DEVKITPRO)/libounce/include
+PLATFORM_DEFINES := -D__SWITCH__ -D__SWITCH2__ -I$(CORE_DIR)/libretro/switch/include -I$(DEVKITPRO)/libounce/include -I$(DEVKITPRO)/portlibs/switch2/include
 SWITCH_CFLAGS := -include unistd.h -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration
 # switch2vars.sh with OUNCE_SHARED=1 (the buildbot) has the specs in
 # LDFLAGS already; given twice, the linker script is an error
