@@ -352,15 +352,16 @@ static void push_key(unsigned code, bool down)
     SDL_PushEvent(&ev);
 }
 
-static void poll_keyboard(void)
+/* The frontend's key events (not every key polled each frame); the
+ * frontend's own key repeats are left out, DOS repeats keys itself */
+static void RETRO_CALLCONV keyboard_event(bool down, unsigned keycode, uint32_t character, uint16_t key_modifiers)
 {
-    for (unsigned k = 1; k < RETROK_LAST; k++) {
-        const bool down = input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, k) != 0;
-        if (down != key_down[k]) {
-            key_down[k] = down;
-            push_key(k, down);
-        }
-    }
+    (void)character;
+    (void)key_modifiers;
+    if (keycode == 0 || keycode >= RETROK_LAST || key_down[keycode] == down)
+        return;
+    key_down[keycode] = down;
+    push_key(keycode, down);
 }
 
 static bool mouse_buttons[3];
@@ -410,6 +411,8 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
     bool no_game = true;
     cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
     set_core_options(cb);
+    static retro_keyboard_callback kb = { keyboard_event };
+    cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &kb);
 }
 
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
@@ -508,7 +511,6 @@ RETRO_API unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
 RETRO_API void retro_run(void)
 {
     input_poll_cb();
-    poll_keyboard();
     poll_mouse();
 
     if (!emu_done)

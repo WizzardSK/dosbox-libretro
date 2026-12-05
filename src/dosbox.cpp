@@ -576,14 +576,19 @@ void increaseticks() { //Make it return ticksRemain and set it in the function a
     /* The frontend paces the emulation: one frame's worth of emulated time
      * per retro_run, nothing slept here. With cycles auto/max, the cycles
      * follow the time the emulation itself takes (not the frontend's
-     * waits): about 80% of the emulated time, adjusted every 250 ms */
+     * waits): about 60% of the emulated time, adjusted every 250 ms, and
+     * lowered when the frames take longer than they should (the frontend
+     * no longer keeps up) */
     {
         static std::chrono::steady_clock::time_point resumed;
         static bool measuring = false;
-        static int64_t busy_us = 0, sched_ms = 0;
+        static int64_t busy_us = 0, sched_ms = 0, wall_us = 0;
+        static std::chrono::steady_clock::time_point window_start;
+        const auto now = std::chrono::steady_clock::now();
         if (measuring)
-            busy_us += std::chrono::duration_cast<std::chrono::microseconds>(
-                           std::chrono::steady_clock::now() - resumed).count();
+            busy_us += std::chrono::duration_cast<std::chrono::microseconds>(now - resumed).count();
+        else
+            window_start = now;
         libretro_yield();
         if (libretro_reset_requested()) {
             /* Normal_Loop passes it on: the machine reboots */
@@ -597,13 +602,19 @@ void increaseticks() { //Make it return ticksRemain and set it in the function a
         ticksLast = GetTicks();
         if (ticksLocked || !CPU_CycleAutoAdjust || CPU_SkipCycleAutoAdjust) {
             busy_us = sched_ms = 0;
+            window_start = resumed;
             return;
         }
         sched_ms += (int64_t)ticksRemain;
         if (sched_ms < 250)
             return;
-        const double target = sched_ms * 1000.0 * 0.8 * (CPU_CyclePercUsed / 100.0);
+        wall_us = std::chrono::duration_cast<std::chrono::microseconds>(resumed - window_start).count();
+        window_start = resumed;
+        const double target = sched_ms * 1000.0 * 0.6 * (CPU_CyclePercUsed / 100.0);
         double factor = busy_us > 0 ? target / (double)busy_us : 4.0;
+        /* frames late: the frontend did not keep up, whatever the share */
+        if (wall_us > sched_ms * 1000 * 11 / 10 && factor > 0.8)
+            factor = 0.8;
         if (factor > 4.0) factor = 4.0;
         if (factor < 0.25) factor = 0.25;
         int64_t new_cmax = (int64_t)(CPU_CycleMax * factor);
