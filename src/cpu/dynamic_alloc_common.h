@@ -25,11 +25,18 @@ static uint8_t *cache_code_init = NULL; // NTS: Because dynamic code modifies ca
 static uint8_t *cache_exec_ptr = NULL;
 static Bitu cache_map_size = 0;
 
+#if defined(__SWITCH__)
+#include "dyn_jit_switch.h"
+#endif
+
 static INLINE void *cache_rwtox(void *x) {
     return (void*)((uintptr_t)((char*)x) + (uintptr_t)((char*)cache_exec_ptr) - (uintptr_t)((char*)cache_code_init));
 }
 
 static void cache_remap_rx() {
+#if defined(__SWITCH__)
+    switch_jit_writable(false);
+#endif
     if (cache_code_start_ptr != NULL && cache_map_size != 0) {
 #if defined(C_HAVE_MMAP) && defined(C_HAVE_MPROTECT) /* try again, this time detect if read/write and read/execute are allowed (W^X), and if so, call mprotect() each time it is necessary to modify */
         if (dyncore_method == DYNCOREM_MPROTECT_RW_RX) {
@@ -41,6 +48,9 @@ static void cache_remap_rx() {
 }
 
 static void cache_remap_rw() {
+#if defined(__SWITCH__)
+    switch_jit_writable(true);
+#endif
     if (cache_code_start_ptr != NULL && cache_map_size != 0) {
 #if defined(C_HAVE_MMAP) && defined(C_HAVE_MPROTECT) /* try again, this time detect if read/write and read/execute are allowed (W^X), and if so, call mprotect() each time it is necessary to modify */
         if (dyncore_method == DYNCOREM_MPROTECT_RW_RX) {
@@ -63,6 +73,20 @@ static void cache_dynamic_common_alloc(Bitu allocsz) {
     dyncore_method = DYNCOREM_RWX;
     dyncore_alloc = DYNCOREALLOC_NONE;
 
+#if defined(__SWITCH__)
+    uint8_t *switch_rx = NULL;
+    if (cache_code_start_ptr == NULL) {
+        cache_code_start_ptr = switch_jit_create(actualsz, &switch_rx);
+        if (cache_code_start_ptr != NULL) {
+            dyncore_alloc = DYNCOREALLOC_MALLOC; /* never freed */
+            dyncore_method = DYNCOREM_DUAL_RW_X;
+            dyncore_flags |= DYNCOREF_W_XOR_X;
+        }
+        else {
+            E_Exit("dyncore: no JIT memory, use the normal core");
+        }
+    }
+#endif
 #if defined (WIN32)
     if (cache_code_start_ptr == NULL) {
         cache_code_start_ptr=(uint8_t*)VirtualAlloc(0,actualsz,MEM_COMMIT,PAGE_EXECUTE_READWRITE);
@@ -208,11 +232,15 @@ static void cache_dynamic_common_alloc(Bitu allocsz) {
         default:                            LOG(LOG_MISC,LOG_DEBUG)("dyncore method: ?"); break;
     };
 
+#if defined(__SWITCH__)
+    /* the rx view, at the same offset (both views are page aligned) */
+    cache_exec_ptr = switch_rx + (cache_code - cache_code_start_ptr);
+#endif
     /* if no separate exec pointer, then exec == cache_code (rw ptr) */
     if (cache_exec_ptr == NULL)
         cache_exec_ptr = cache_code;
 
-#if defined(__GNUC__)
+#if defined(__GNUC__) && !defined(__SWITCH__) /* Switch: the rx view gets the code when it is published */
     /* make sure dual mapping works */
     if (cache_exec_ptr != cache_code) {
         *cache_code = 0xAA;

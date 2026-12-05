@@ -1147,7 +1147,9 @@ static void gen_fill_function_ptr(uint8_t * pos,void* fct_ptr,Bitu flags_type) {
 #endif
 
 static void cache_block_closing(uint8_t* block_start,Bitu block_size) {
-#ifdef _MSC_VER
+#if defined(__SWITCH__)
+	switch_jit_publish(block_start,block_size); /* block_start: the rw view */
+#elif defined(_MSC_VER)
     //flush cache - Win32 API for MSVC
     FlushInstructionCache(GetCurrentProcess(), block_start, block_size);
 #else

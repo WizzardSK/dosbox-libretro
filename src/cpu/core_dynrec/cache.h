@@ -672,6 +672,9 @@ static void cache_reset(void) {
 			cache.free_pages=newpage;
 		}
 
+#if defined(__SWITCH__)
+		switch_jit_publish(cache_code_link_blocks,64); /* the link blocks written above */
+#endif
 		cache_remap_rx();
 	}
 }
@@ -728,6 +731,9 @@ static void cache_init(bool enable) {
 		*(void**)(&core_dynrec.runcode) = (void*)cache_rwtox(cache.pos);
 //		link_blocks[1].cache.start=cache.pos;
 		dyn_run_code();
+#if defined(__SWITCH__)
+		switch_jit_publish(cache_code_link_blocks,PAGESIZE_TEMP); /* the link blocks and runcode */
+#endif
 
 		cache.free_pages=nullptr;
 		cache.last_page=nullptr;
