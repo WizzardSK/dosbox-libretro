@@ -44,6 +44,11 @@ SWITCH_CFLAGS := -include unistd.h -Wno-error=incompatible-pointer-types -Wno-er
 # LDFLAGS already; given twice, the linker script is an error
 SWITCH2_SPECS := $(if $(findstring switch_shared.specs,$(LDFLAGS)),,-specs=$(DEVKITPRO)/libounce/switch_shared.specs)
 SHARED := -shared $(SWITCH2_SPECS) -Wl,-soname,$(TARGET_NAME)_libretro_$(platform).nro -Wl,-Bsymbolic -Wl,--version-script=link.T -Wl,-z,nodelete
+else ifeq ($(platform), webos)
+# LG webOS: Linux on ARM, the toolchain from the environment
+TARGET := $(TARGET_NAME)_libretro.so
+SHARED := -shared -Wl,--version-script=link.T -Wl,--no-undefined
+LIBS += -lpthread -lm -lrt
 else ifneq ($(findstring win,$(platform)),)
 TARGET := $(TARGET_NAME)_libretro.dll
 SHARED := -shared -static-libgcc -static-libstdc++ -Wl,--version-script=link.T
