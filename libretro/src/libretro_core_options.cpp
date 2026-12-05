@@ -2,6 +2,7 @@
 #ifdef __SWITCH2__
 #include <pthread.h>
 #endif
+#include <new>
 #include "libretro_core_options.h"
 #include "CoreOptions.h"
 #include "control.h"
@@ -405,9 +406,9 @@ namespace retro {
 // The initializer below takes about 160 KB of stack for its temporaries. A
 // Switch 2 frontend loads the core a second time from a thread with a smaller
 // stack than that, so there it is built on a thread of its own.
-static CoreOptions* make_core_options()
+static CoreOptions* make_core_options(void* where)
 {
-    return new CoreOptions {
+    return new (where) CoreOptions {
     "dosbox_core_",
 
     CoreOptionCategory {
@@ -2664,35 +2665,43 @@ static CoreOptions* make_core_options()
 }
 
 #ifdef __SWITCH2__
-static void* make_core_options_thread(void* result)
+// Not at load time either: libounce runs static initialisers where a new
+// thread can't be started. retro_set_environment, the first call that needs
+// the options, builds them.
+alignas(CoreOptions) static unsigned char core_options_storage[sizeof(CoreOptions)];
+CoreOptions& core_options = *reinterpret_cast<CoreOptions*>(core_options_storage);
+
+static void* make_core_options_thread(void*)
 {
-    *static_cast<CoreOptions**>(result) = make_core_options();
+    make_core_options(core_options_storage);
     return nullptr;
 }
 
-static CoreOptions* build_core_options()
+void init_core_options()
 {
-    CoreOptions* result = nullptr;
+    static bool built = false;
+    if (built) {
+        return;
+    }
+    built = true;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, 1024 * 1024);
     pthread_t thread;
-    if (pthread_create(&thread, &attr, make_core_options_thread, &result) == 0) {
+    if (pthread_create(&thread, &attr, make_core_options_thread, nullptr) == 0) {
         pthread_join(thread, nullptr);
     } else {
-        result = make_core_options();
+        make_core_options(core_options_storage);
     }
     pthread_attr_destroy(&attr);
-    return result;
 }
 #else
-static CoreOptions* build_core_options()
+CoreOptions& core_options = *make_core_options(::operator new(sizeof(CoreOptions)));
+
+void init_core_options()
 {
-    return make_core_options();
 }
 #endif
-
-CoreOptions& core_options = *build_core_options();
 
 // clang-format on
 

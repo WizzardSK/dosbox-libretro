@@ -1519,6 +1519,7 @@ extern unsigned host_vfs_version;
 
 void retro_set_environment(const retro_environment_t cb)
 {
+    retro::init_core_options();
     switch2Step("retro_set_environment");
     /* Take the frontend's VFS when it offers one: CD images are opened through
        it (see BinaryFile), and from version 3 on - which adds stat, mkdir and
