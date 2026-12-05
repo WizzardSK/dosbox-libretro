@@ -25,6 +25,7 @@
 #include "SDL.h"
 
 #include "libretro_dosbox_x.h"
+#include "libretro_vfs.h"
 
 int dosbox_main(int argc, char *argv[]);
 void MIXER_LibretroPull(int16_t *out, unsigned frames);
@@ -184,7 +185,7 @@ static void core_option_args(std::vector<std::string> &args)
 static std::vector<std::string> zip_names(const std::string &path)
 {
     std::vector<std::string> names;
-    FILE *f = fopen(path.c_str(), "rb");
+    FILE *f = lrvfs_fopen_any(path.c_str(), "rb");
     if (!f)
         return names;
     fseek(f, 0, SEEK_END);
@@ -419,6 +420,7 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
     bool no_game = true;
     cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
     set_core_options(cb);
+    lrvfs_init((void *)cb);
 }
 
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }

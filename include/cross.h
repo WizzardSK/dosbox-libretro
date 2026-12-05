@@ -115,6 +115,9 @@ bool read_directory_nextw(dir_information* dirp, wchar_t* entry_name, wchar_t* e
 typedef struct dir_struct { 
 	DIR*  dir;
 	char base_path[CROSS_LEN];
+#ifdef __LIBRETRO__
+	void* vfs_dir; /* a directory of the frontend's VFS, dir NULL then */
+#endif
 } dir_information;
 
 dir_information* open_directory(const char* dirname);

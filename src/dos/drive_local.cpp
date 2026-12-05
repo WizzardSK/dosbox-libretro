@@ -104,6 +104,16 @@
 #else
 #include <glob.h>
 #endif
+#if !defined(WIN32)
+#include <sys/statvfs.h>
+#endif
+#include "libretro_vfs_redirect.h"
+/* a file of the frontend's VFS has no descriptor: opened with fopen */
+#if defined(__LIBRETRO__) && !defined(host_cnv_use_wchar)
+#define LRVFS_PATH(p) lrvfs_is(p)
+#else
+#define LRVFS_PATH(p) false
+#endif
 
 #if defined(PATH_MAX) && !defined(MAX_PATH)
 #define MAX_PATH PATH_MAX
@@ -1425,7 +1435,7 @@ bool localDrive::FileCreate(DOS_File * * file,const char * name,uint16_t attribu
 #endif
 
     FILE * hand;
-    if (enable_share_exe && (!existing_file || special_attributes)) {
+    if (enable_share_exe && (!existing_file || special_attributes) && !LRVFS_PATH(host_name)) {
 #if defined(WIN32)
         // 🌟 Fix: Safely combine multiple standard DOS attribute bits into a single bitmask 
         // to prevent attributes from overriding/erasing each other.
@@ -1669,7 +1679,7 @@ bool localDrive::FileOpen(DOS_File * * file,const char * name,uint32_t flags) {
     }
 
     FILE * hand;
-    if (enable_share_exe) {
+    if (enable_share_exe && !LRVFS_PATH(host_name)) {
 #if defined(WIN32)
         int ohFlag = (flags&0xf)==OPEN_READ||(flags&0xf)==OPEN_READ_NO_MOD?GENERIC_READ:((flags&0xf)==OPEN_WRITE?GENERIC_WRITE:GENERIC_READ|GENERIC_WRITE);
         int shhFlag = (flags&0x70)==0x10?0:((flags&0x70)==0x20?FILE_SHARE_READ:((flags&0x70)==0x30?FILE_SHARE_WRITE:FILE_SHARE_READ|FILE_SHARE_WRITE));

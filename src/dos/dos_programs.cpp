@@ -105,6 +105,7 @@ host_cnv_char_t *CodePageGuestToHost(const char *s);
 #endif
 #ifdef C_ICONV
 #include "iconvpp.hpp"
+#include "libretro_vfs_redirect.h"
 typedef char16_t test_char_t;
 typedef std::basic_string<test_char_t> test_string;
 typedef std::basic_string<char> test_char;
@@ -1474,7 +1475,11 @@ public:
                 lastconfigdir.erase(pos);
                 if (lastconfigdir.length())	temp_line = lastconfigdir + CROSS_FILESPLIT + temp_line;
             }
-#if !defined(OSFREE)
+#if defined(__LIBRETRO__)
+            /* a path of the frontend's VFS ("saf://...") is a path, not
+             * a list of archives */
+            bool is_physfs = !lrvfs_is(temp_line.c_str()) && temp_line.find(':',((temp_line[0]|0x20) >= 'a' && (temp_line[0]|0x20) <= 'z')?2:0) != std::string::npos;
+#elif !defined(OSFREE)
             bool is_physfs = temp_line.find(':',((temp_line[0]|0x20) >= 'a' && (temp_line[0]|0x20) <= 'z')?2:0) != std::string::npos;
 #else
             bool is_physfs = false;

@@ -157,8 +157,33 @@ int __PHYSFS_platformMkDir(const char *path)
 } /* __PHYSFS_platformMkDir */
 
 
+#ifdef __LIBRETRO__
+/* A file of the frontend's VFS (no descriptor): fd -1, then its FILE* */
+#include "libretro_vfs.h"
+typedef struct { int fd; FILE *f; } LrvfsHandle;
+#define LRVFS_F(opaque) (*((int *) (opaque)) == -1 ? ((LrvfsHandle *) (opaque))->f : NULL)
+#endif
+
 static void *doOpen(const char *filename, int mode)
 {
+#ifdef __LIBRETRO__
+    if (lrvfs_is(filename))
+    {
+        const char *m = (mode & O_APPEND) ? "ab" : (mode & O_WRONLY) ? "wb" : "rb";
+        FILE *f = lrvfs_fopen_any(filename, m);
+        LrvfsHandle *h;
+        BAIL_IF(!f, PHYSFS_ERR_NOT_FOUND, NULL);
+        h = (LrvfsHandle *) allocator.Malloc(sizeof (LrvfsHandle));
+        if (!h)
+        {
+            fclose(f);
+            BAIL(PHYSFS_ERR_OUT_OF_MEMORY, NULL);
+        } /* if */
+        h->fd = -1;
+        h->f = f;
+        return h;
+    } /* if */
+#endif
     const int appending = (mode & O_APPEND);
     int fd;
     int *retval;
@@ -219,6 +244,14 @@ PHYSFS_sint64 __PHYSFS_platformRead(void *opaque, void *buffer,
     if (!__PHYSFS_ui64FitsAddressSpace(len))
         BAIL(PHYSFS_ERR_INVALID_ARGUMENT, -1);
 
+#ifdef __LIBRETRO__
+    if (fd == -1)
+    {
+        const size_t n = fread(buffer, 1, (size_t) len, LRVFS_F(opaque));
+        BAIL_IF(n < len && ferror(LRVFS_F(opaque)), PHYSFS_ERR_IO, -1);
+        return (PHYSFS_sint64) n;
+    } /* if */
+#endif
     rc = read(fd, buffer, (size_t) len);
     BAIL_IF(rc == -1, errcodeFromErrno(), -1);
     assert(rc >= 0);
@@ -236,6 +269,10 @@ PHYSFS_sint64 __PHYSFS_platformWrite(void *opaque, const void *buffer,
     if (!__PHYSFS_ui64FitsAddressSpace(len))
         BAIL(PHYSFS_ERR_INVALID_ARGUMENT, -1);
 
+#ifdef __LIBRETRO__
+    if (fd == -1)
+        return (PHYSFS_sint64) fwrite(buffer, 1, (size_t) len, LRVFS_F(opaque));
+#endif
     rc = write(fd, (void *) buffer, (size_t) len);
     BAIL_IF(rc == -1, errcodeFromErrno(), rc);
     assert(rc >= 0);
@@ -247,6 +284,13 @@ PHYSFS_sint64 __PHYSFS_platformWrite(void *opaque, const void *buffer,
 int __PHYSFS_platformSeek(void *opaque, PHYSFS_uint64 pos)
 {
     const int fd = *((int *) opaque);
+#ifdef __LIBRETRO__
+    if (fd == -1)
+    {
+        BAIL_IF(fseeko(LRVFS_F(opaque), (off_t) pos, SEEK_SET) != 0, PHYSFS_ERR_IO, 0);
+        return 1;
+    } /* if */
+#endif
     const off_t rc = lseek(fd, (off_t) pos, SEEK_SET);
     BAIL_IF(rc == -1, errcodeFromErrno(), 0);
     return 1;
@@ -257,6 +301,10 @@ PHYSFS_sint64 __PHYSFS_platformTell(void *opaque)
 {
     const int fd = *((int *) opaque);
     PHYSFS_sint64 retval;
+#ifdef __LIBRETRO__
+    if (fd == -1)
+        return (PHYSFS_sint64) ftello(LRVFS_F(opaque));
+#endif
     retval = (PHYSFS_sint64) lseek(fd, 0, SEEK_CUR);
     BAIL_IF(retval == -1, errcodeFromErrno(), -1);
     return retval;
@@ -267,6 +315,18 @@ PHYSFS_sint64 __PHYSFS_platformFileLength(void *opaque)
 {
     const int fd = *((int *) opaque);
     struct stat statbuf;
+#ifdef __LIBRETRO__
+    if (fd == -1)
+    {
+        FILE *f = LRVFS_F(opaque);
+        const off_t at = ftello(f);
+        off_t end;
+        fseeko(f, 0, SEEK_END);
+        end = ftello(f);
+        fseeko(f, at, SEEK_SET);
+        return (PHYSFS_sint64) end;
+    } /* if */
+#endif
     BAIL_IF(fstat(fd, &statbuf) == -1, errcodeFromErrno(), -1);
     return ((PHYSFS_sint64) statbuf.st_size);
 } /* __PHYSFS_platformFileLength */
@@ -275,6 +335,10 @@ PHYSFS_sint64 __PHYSFS_platformFileLength(void *opaque)
 int __PHYSFS_platformFlush(void *opaque)
 {
     const int fd = *((int *) opaque);
+#ifdef __LIBRETRO__
+    if (fd == -1)
+        return fflush(LRVFS_F(opaque)) == 0;
+#endif
     if ((fcntl(fd, F_GETFL) & O_ACCMODE) != O_RDONLY)
         BAIL_IF(fsync(fd) == -1, errcodeFromErrno(), 0);
     return 1;
@@ -284,6 +348,14 @@ int __PHYSFS_platformFlush(void *opaque)
 void __PHYSFS_platformClose(void *opaque)
 {
     const int fd = *((int *) opaque);
+#ifdef __LIBRETRO__
+    if (fd == -1)
+    {
+        fclose(LRVFS_F(opaque));
+        allocator.Free(opaque);
+        return;
+    } /* if */
+#endif
     (void) close(fd);  /* we don't check this. You should have used flush! */
     allocator.Free(opaque);
 } /* __PHYSFS_platformClose */
@@ -299,7 +371,11 @@ int __PHYSFS_platformDelete(const char *path)
 int __PHYSFS_platformStat(const char *fname, PHYSFS_Stat *st, const int follow)
 {
     struct stat statbuf;
+#ifdef __LIBRETRO__
+    const int rc = lrvfs_is(fname) ? lrvfs_stat_any(fname, &statbuf) : follow ? stat(fname, &statbuf) : lstat(fname, &statbuf);
+#else
     const int rc = follow ? stat(fname, &statbuf) : lstat(fname, &statbuf);
+#endif
     BAIL_IF(rc == -1, errcodeFromErrno(), 0);
 
     if (S_ISREG(statbuf.st_mode))

@@ -31,6 +31,7 @@
 #include "bios_disk.h"
 #include "dos_inc.h" /* for Drives[] */
 #include "../dos/drives.h"
+#include "libretro_vfs_redirect.h"
 
 extern bool int13_enable_48bitLBA;
 

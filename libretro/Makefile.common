@@ -292,7 +292,8 @@ SOURCES_CXX := \
 	$(CORE_DIR)/src/shell/shell_batch.cpp \
 	$(CORE_DIR)/src/shell/shell_cmds.cpp \
 	$(CORE_DIR)/src/shell/shell_misc.cpp \
-	$(CORE_DIR)/libretro/libretro.cpp
+	$(CORE_DIR)/libretro/libretro.cpp \
+	$(CORE_DIR)/libretro/libretro_vfs.cpp
 
 SOURCES_C := \
 	$(CORE_DIR)/src/gui/zipcrc.c \

@@ -37,6 +37,7 @@
 #include "ide.h"
 #include "cpu.h"
 #include "int13.h"
+#include "libretro_vfs_redirect.h"
 
 #if defined(_MSC_VER)
 # pragma warning(disable:4244) /* const fmath::local::uint64_t to double possible loss of data */

@@ -51,6 +51,7 @@ bool isKanji1_gbk(uint8_t chr), CodePageHostToGuestUTF16(char *d/*CROSS_LEN*/,co
 #include <sys/types.h>
 #include <pwd.h>
 #endif
+#include "libretro_vfs_redirect.h"
 
 #if defined __MINGW32__
 #define _mkdir(x) mkdir(x)
@@ -517,8 +518,34 @@ void close_directory(dir_information* dirp) {
 
 #else
 
+#ifdef __LIBRETRO__
+/* An entry of a directory of the frontend's VFS (no dirent there) */
+static bool read_vfs_entry(dir_information* dirp, char* entry_name, char* entry_sname, bool& is_directory) {
+	std::string::size_type const prefix_lengh = prefix_local.size();
+	const char* name;
+	int is_dir = 0;
+	do {
+		name = lrvfs_readdir(dirp->vfs_dir, &is_dir);
+		if (name==NULL) return false;
+	} while ((hidenonrep && CodePageHostToGuest(name)==NULL) || (ignorespecial && (strlen(name) > prefix_lengh+5) && strncmp(name,prefix_local.c_str(),prefix_lengh) == 0));
+	safe_strncpy(entry_name,name,CROSS_LEN);
+	entry_sname[0]=0;
+	is_directory = is_dir != 0;
+	return true;
+}
+#endif
+
 dir_information* open_directory(const char* dirname) {
 	static dir_information dir;
+#ifdef __LIBRETRO__
+	if (dir.vfs_dir) { lrvfs_closedir(dir.vfs_dir); dir.vfs_dir = NULL; }
+	if (lrvfs_is(dirname)) {
+		dir.dir = NULL;
+		dir.vfs_dir = lrvfs_opendir(dirname);
+		safe_strncpy(dir.base_path,dirname,CROSS_LEN);
+		return dir.vfs_dir?&dir:NULL;
+	}
+#endif
 	dir.dir=opendir(dirname);
 	safe_strncpy(dir.base_path,dirname,CROSS_LEN);
 	return dir.dir?&dir:NULL;
@@ -526,6 +553,9 @@ dir_information* open_directory(const char* dirname) {
 
 bool read_directory_first(dir_information* dirp, char* entry_name, char* entry_sname, bool& is_directory) {	
 	if (!dirp) return false;
+#ifdef __LIBRETRO__
+	if (dirp->vfs_dir) return read_vfs_entry(dirp, entry_name, entry_sname, is_directory);
+#endif
 	struct dirent* dentry;
 	std::string::size_type const prefix_lengh = prefix_local.size();
 	do {
@@ -561,6 +591,9 @@ bool read_directory_first(dir_information* dirp, char* entry_name, char* entry_s
 
 bool read_directory_next(dir_information* dirp, char* entry_name, char* entry_sname, bool& is_directory) {
 	if (!dirp) return false;
+#ifdef __LIBRETRO__
+	if (dirp->vfs_dir) return read_vfs_entry(dirp, entry_name, entry_sname, is_directory);
+#endif
 	struct dirent* dentry;
 	std::string::size_type const prefix_lengh = prefix_local.size();
 	do {
@@ -596,6 +629,9 @@ bool read_directory_next(dir_information* dirp, char* entry_name, char* entry_sn
 }
 
 void close_directory(dir_information* dirp) {
+#ifdef __LIBRETRO__
+	if (dirp && dirp->vfs_dir) { lrvfs_closedir(dirp->vfs_dir); dirp->vfs_dir = NULL; return; }
+#endif
 	if (dirp) closedir(dirp->dir);
 }
 

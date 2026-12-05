@@ -301,6 +301,10 @@ physfsDrive::physfsDrive(const char driveLetter, const char * startdir,uint16_t 
 	}
 
 	physfs_used++;
+#ifdef __LIBRETRO__
+	/* "scheme://" of the frontend's VFS paths is not a separator */
+	for (char *s = strstr(newname, "://"); s; s = strstr(s + 3, "://")) *s = '\x01';
+#endif
 	char *lastdir = newname;
 	char *dir = strchr(lastdir+(((lastdir[0]|0x20) >= 'a' && (lastdir[0]|0x20) <= 'z')?2:0),':');
 	while (dir) {
@@ -314,6 +318,9 @@ physfsDrive::physfsDrive(const char driveLetter, const char * startdir,uint16_t 
 			dir[tmp] = '\0';
 		}
 		if (*lastdir) {
+#ifdef __LIBRETRO__
+            for (char *s = lastdir; *s; s++) if (*s == '\x01') *s = ':';
+#endif
             if(PHYSFS_mount(lastdir, mp, true) == 0) {
                 const PHYSFS_ErrorCode err = PHYSFS_getLastErrorCode();
                 const char* errorMessage = err ? PHYSFS_getErrorByCode(err) : "Unknown error";
