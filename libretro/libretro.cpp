@@ -411,8 +411,6 @@ RETRO_API void retro_set_environment(retro_environment_t cb)
     bool no_game = true;
     cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_game);
     set_core_options(cb);
-    static retro_keyboard_callback kb = { keyboard_event };
-    cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &kb);
 }
 
 RETRO_API void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
@@ -467,6 +465,8 @@ RETRO_API void retro_reset(void)
 
 RETRO_API bool retro_load_game(const struct retro_game_info *game)
 {
+    static retro_keyboard_callback kb = { keyboard_event };
+    environ_cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &kb);
     enum retro_pixel_format fmt = RETRO_PIXEL_FORMAT_XRGB8888;
     if (!environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt))
         return false;
