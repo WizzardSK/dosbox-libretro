@@ -104,4 +104,7 @@ typedef intptr_t Bits;
 
 #define HAS_CDIRECTLPT 0
 
+/* libpng and zlib from vs/ (libretro/Makefile.common), for the BIOS logo and screenshots */
+#define C_LIBPNG 1
+
 #endif /* DOSBOX_X_LIBRETRO_CONFIG_H */

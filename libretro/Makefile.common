@@ -6,6 +6,8 @@ INCFLAGS += -I$(CORE_DIR)/libretro -I$(CORE_DIR)/include -I$(CORE_DIR)/src -I$(C
             -I$(CORE_DIR)/src/cpu -I$(CORE_DIR)/src/aviwriter \
             -I$(CORE_DIR)/src/hardware/snd_pc98/sound -I$(CORE_DIR)/src/hardware/snd_pc98/common \
             -I$(CORE_DIR)/src/hardware/snd_pc98/generic -I$(CORE_DIR)/src/hardware/snd_pc98/sound/getsnd \
+            -I$(CORE_DIR)/src/hardware/snd_pc98/x11 -I$(CORE_DIR)/src/hardware/snd_pc98/cbus \
+            -I$(CORE_DIR)/vs/libpng -I$(CORE_DIR)/vs/zlib \
             -I$(CORE_DIR)/libretro/libretro-common/include
 
 SOURCES_CXX := \
@@ -388,3 +390,36 @@ SOURCES_C += \
 	$(CORE_DIR)/vs/sdl/src/thread/pthread/SDL_systhread.c \
 	$(CORE_DIR)/vs/sdl/src/timer/unix/SDL_systimer.c
 endif
+
+# libpng and zlib, built in
+SOURCES_C += \
+	$(CORE_DIR)/vs/libpng/png.c \
+	$(CORE_DIR)/vs/libpng/pngerror.c \
+	$(CORE_DIR)/vs/libpng/pngget.c \
+	$(CORE_DIR)/vs/libpng/pngmem.c \
+	$(CORE_DIR)/vs/libpng/pngpread.c \
+	$(CORE_DIR)/vs/libpng/pngread.c \
+	$(CORE_DIR)/vs/libpng/pngrio.c \
+	$(CORE_DIR)/vs/libpng/pngrtran.c \
+	$(CORE_DIR)/vs/libpng/pngrutil.c \
+	$(CORE_DIR)/vs/libpng/pngset.c \
+	$(CORE_DIR)/vs/libpng/pngtrans.c \
+	$(CORE_DIR)/vs/libpng/pngwio.c \
+	$(CORE_DIR)/vs/libpng/pngwrite.c \
+	$(CORE_DIR)/vs/libpng/pngwtran.c \
+	$(CORE_DIR)/vs/libpng/pngwutil.c \
+	$(CORE_DIR)/vs/zlib/adler32.c \
+	$(CORE_DIR)/vs/zlib/compress.c \
+	$(CORE_DIR)/vs/zlib/crc32.c \
+	$(CORE_DIR)/vs/zlib/deflate.c \
+	$(CORE_DIR)/vs/zlib/gzclose.c \
+	$(CORE_DIR)/vs/zlib/gzlib.c \
+	$(CORE_DIR)/vs/zlib/gzread.c \
+	$(CORE_DIR)/vs/zlib/gzwrite.c \
+	$(CORE_DIR)/vs/zlib/infback.c \
+	$(CORE_DIR)/vs/zlib/inffast.c \
+	$(CORE_DIR)/vs/zlib/inflate.c \
+	$(CORE_DIR)/vs/zlib/inftrees.c \
+	$(CORE_DIR)/vs/zlib/trees.c \
+	$(CORE_DIR)/vs/zlib/uncompr.c \
+	$(CORE_DIR)/vs/zlib/zutil.c
