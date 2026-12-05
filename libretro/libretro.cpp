@@ -344,6 +344,7 @@ static void emu_entry(void)
     args.push_back("dosbox quit warning=false");
     core_option_args(args);
     const std::string ext = content_path.size() > 4 ? lower(content_path.substr(content_path.size() - 4)) : "";
+    const bool is_conf = content_path.size() > 5 && lower(content_path.substr(content_path.size() - 5)) == ".conf";
     if (ext == ".zip" || ext == ".7z") {
         /* mounted as C: (physfs), the game's program run if it is clear
          * which one; else at the prompt in its folder */
@@ -371,6 +372,11 @@ static void emu_entry(void)
         args.push_back("IMGMOUNT D \"" + content_path + "\" -t iso");
         args.push_back("-c");
         args.push_back("D:");
+    } else if (is_conf) {
+        /* a configuration whose [autoexec] mounts and starts everything
+         * (eXoWin9x's Play.conf: IMGMOUNT of the disks, BOOT -l c) */
+        args.push_back("-conf");
+        args.push_back(content_path);
     } else if (!content_path.empty()) {
         args.push_back(content_path);
     }
