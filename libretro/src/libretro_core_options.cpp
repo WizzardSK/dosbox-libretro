@@ -1,4 +1,7 @@
 // This is copyrighted software. More information is at the end of this file.
+#ifdef __SWITCH2__
+#include <pthread.h>
+#endif
 #include "libretro_core_options.h"
 #include "CoreOptions.h"
 #include "control.h"
@@ -399,7 +402,12 @@ static const std::initializer_list<retro::CoreOptionValue> retro_keyboard_ids {
 
 namespace retro {
 
-CoreOptions core_options {
+// The initializer below takes about 160 KB of stack for its temporaries. A
+// Switch 2 frontend loads the core a second time from a thread with a smaller
+// stack than that, so there it is built on a thread of its own.
+static CoreOptions* make_core_options()
+{
+    return new CoreOptions {
     "dosbox_core_",
 
     CoreOptionCategory {
@@ -2652,7 +2660,39 @@ CoreOptions core_options {
             "warnings",
         },
     },
-};
+    };
+}
+
+#ifdef __SWITCH2__
+static void* make_core_options_thread(void* result)
+{
+    *static_cast<CoreOptions**>(result) = make_core_options();
+    return nullptr;
+}
+
+static CoreOptions* build_core_options()
+{
+    CoreOptions* result = nullptr;
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 1024 * 1024);
+    pthread_t thread;
+    if (pthread_create(&thread, &attr, make_core_options_thread, &result) == 0) {
+        pthread_join(thread, nullptr);
+    } else {
+        result = make_core_options();
+    }
+    pthread_attr_destroy(&attr);
+    return result;
+}
+#else
+static CoreOptions* build_core_options()
+{
+    return make_core_options();
+}
+#endif
+
+CoreOptions& core_options = *build_core_options();
 
 // clang-format on
 

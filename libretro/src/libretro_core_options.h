@@ -4,7 +4,7 @@
 
 namespace retro {
 class CoreOptions;
-extern CoreOptions core_options;
+extern CoreOptions& core_options;
 } // namespace retro
 
 class Value;
