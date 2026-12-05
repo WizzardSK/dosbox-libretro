@@ -119,9 +119,16 @@ void libretro_present(SDL_Surface *surface)
 extern "C" int libretro_putenv(const char *s)
 {
     const char *eq = strchr(s, '=');
+#ifdef _WIN32
+    /* "NAME=" removes it there */
+    if (!eq)
+        return _putenv((std::string(s) + "=").c_str());
+    return _putenv(s);
+#else
     if (!eq)
         return unsetenv(s);
     return setenv(std::string(s, (size_t)(eq - s)).c_str(), eq + 1, 1);
+#endif
 }
 
 static bool reset_requested;

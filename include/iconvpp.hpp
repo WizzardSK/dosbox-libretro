@@ -222,7 +222,8 @@ protected:
 };
 
 #if defined(C_ICONV)
-#if !defined (_MSC_VER)
+/* MSVC and the libretro MinGW build: src/misc/winiconv.c declares it */
+#if !defined (_MSC_VER) && !(defined(__LIBRETRO__) && defined(_WIN32))
 # include <iconv.h>
 #endif
 

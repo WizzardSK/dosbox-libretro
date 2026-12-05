@@ -253,7 +253,11 @@ int lrvfs_unlink_any(const char *path)
 int lrvfs_mkdir_any(const char *path, mode_t mode)
 {
     if (!lrvfs_is(path))
+#ifdef _WIN32
+        return (void)mode, mkdir(path);
+#else
         return mkdir(path, mode);
+#endif
     if (vfs_version < 3)
         return -1;
     const int r = vfs->mkdir(path);

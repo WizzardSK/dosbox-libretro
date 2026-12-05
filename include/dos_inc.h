@@ -129,7 +129,8 @@ struct DOS_Version {
 };
 
 #ifndef MACOSX
-#if defined (__APPLE__)
+/* libretro: no Cocoa window, menus or dialogs; the core takes the Unix paths */
+#if defined (__APPLE__) && !defined(__LIBRETRO__)
 #define MACOSX 1
 #endif
 #endif
