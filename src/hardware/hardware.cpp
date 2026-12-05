@@ -21,6 +21,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <limits.h>
+#include <time.h>
 #include <vector>
 
 #include "bitmapinfoheader.h"

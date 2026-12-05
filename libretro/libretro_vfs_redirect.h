@@ -2,7 +2,7 @@
  * libretro_vfs.h (only paths of the frontend's VFS change) */
 #ifndef LIBRETRO_VFS_REDIRECT_H
 #define LIBRETRO_VFS_REDIRECT_H
-#ifdef __LIBRETRO__
+#if defined(__LIBRETRO__) && !defined(_WIN32) /* Windows: no VFS-only paths */
 #include "libretro_vfs.h"
 #undef fopen
 #undef fopen64

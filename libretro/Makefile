@@ -18,7 +18,7 @@ fpic := -fPIC
 ifeq ($(platform), unix)
 TARGET := $(TARGET_NAME)_libretro.so
 SHARED := -shared -Wl,--version-script=link.T -Wl,--no-undefined
-LIBS += -lpthread -lm
+LIBS += -lpthread -lm -ldl
 else ifeq ($(platform), osx)
 TARGET := $(TARGET_NAME)_libretro.dylib
 SHARED := -dynamiclib
@@ -54,6 +54,8 @@ TARGET := $(TARGET_NAME)_libretro.dll
 SHARED := -shared -static-libgcc -static-libstdc++ -Wl,--version-script=link.T
 fpic :=
 LIBS += -lwinmm -lws2_32 -lole32 -lgdi32
+# DOSBox-X spells some Windows headers as MSVC does; MinGW's are lowercase
+PLATFORM_DEFINES := -I$(CORE_DIR)/libretro/win/include
 endif
 
 include Makefile.common
@@ -61,6 +63,10 @@ include Makefile.common
 DEFINES := -D__LIBRETRO__ -DHAVE_CONFIG_H -DRESDIR=\"\" $(PLATFORM_DEFINES)
 # libpng from vs/ is built without its NEON filter sources
 DEFINES += -DPNG_ARM_NEON_OPT=0
+ifeq ($(findstring win,$(platform)),)
+# zlib's gz* functions need unistd.h (clang refuses implicit declarations)
+DEFINES += -DZ_HAVE_UNISTD_H
+endif
 ifeq ($(DEBUG),1)
 OPT := -O0 -g
 else
