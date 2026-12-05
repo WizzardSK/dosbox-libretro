@@ -384,6 +384,14 @@ class PARPORTS:public Module_base {
 				if(cmd.FindStringBegin("irq:",str,true))
 					defaultirq[i] = (uint8_t)strtol(str.c_str(), NULL, 10);
 				cmd.FindCommand(1,str);
+#if !C_PRINTER
+				/* Without the printer emulation the port still has to be there: a
+				   guest installed with a printer port (eXoWin9x's Windows 98) finds
+				   its Plug and Play devices renumbered without it and asks to
+				   install "new hardware" on every boot. A file port is the same
+				   port to the guest. */
+				if (str == "printer") str = "file";
+#endif
 
 				/* DOSBox SVN disney=true compatibility: Reserve LPT1 for Disney Sound Source */
 				if (i == 0 && DISNEY_ShouldInit()) continue;
