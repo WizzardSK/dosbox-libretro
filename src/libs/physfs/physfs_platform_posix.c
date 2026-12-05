@@ -114,6 +114,16 @@ char *__PHYSFS_platformCalcUserDir(void)
     if (retval == NULL)
         retval = getUserDirByUID();
 
+#ifdef __LIBRETRO__
+    /* no HOME and no user database (Switch): physfs needs one to start */
+    if (retval == NULL)
+    {
+        retval = (char *) allocator.Malloc(2);
+        if (retval)
+            strcpy(retval, "/");
+    } /* if */
+#endif
+
     return retval;
 } /* __PHYSFS_platformCalcUserDir */
 

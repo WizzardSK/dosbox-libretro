@@ -296,7 +296,13 @@ physfsDrive::physfsDrive(const char driveLetter, const char * startdir,uint16_t 
 	strcpy(newname,startdir);
 	CROSS_FILENAME(newname);
 	if (!physfs_used) {
+#ifdef __LIBRETRO__
+		/* an argv0 with a separator: where there is no /proc nor PATH
+		 * (Switch), physfs has no base directory otherwise and fails */
+		PHYSFS_init("/");
+#else
 		PHYSFS_init("");
+#endif
 		PHYSFS_permitSymbolicLinks(1);
 	}
 
