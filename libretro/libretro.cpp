@@ -13,6 +13,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include <cctype>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -122,6 +123,116 @@ void libretro_present(SDL_Surface *surface)
         co_switch(main_thread);
 }
 
+/* ---- ZIP content ---- */
+
+/* The file names in a ZIP's central directory */
+static std::vector<std::string> zip_names(const std::string &path)
+{
+    std::vector<std::string> names;
+    FILE *f = fopen(path.c_str(), "rb");
+    if (!f)
+        return names;
+    fseek(f, 0, SEEK_END);
+    const long size = ftell(f);
+    /* the end of central directory record: within the last 64 KB + 22 */
+    const long tail = size < 65557 ? size : 65557;
+    std::vector<unsigned char> buf((size_t)tail);
+    fseek(f, size - tail, SEEK_SET);
+    if (fread(buf.data(), 1, buf.size(), f) != buf.size()) {
+        fclose(f);
+        return names;
+    }
+    auto u16 = [](const unsigned char *p) { return (unsigned)p[0] | ((unsigned)p[1] << 8); };
+    auto u32 = [](const unsigned char *p) {
+        return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+    };
+    long eocd = -1;
+    for (long i = tail - 22; i >= 0; i--)
+        if (buf[i] == 'P' && buf[i + 1] == 'K' && buf[i + 2] == 5 && buf[i + 3] == 6) {
+            eocd = i;
+            break;
+        }
+    if (eocd < 0) {
+        fclose(f);
+        return names;
+    }
+    const unsigned count = u16(&buf[eocd + 10]);
+    const unsigned long cd_size = u32(&buf[eocd + 12]), cd_offset = u32(&buf[eocd + 16]);
+    std::vector<unsigned char> cd(cd_size);
+    fseek(f, (long)cd_offset, SEEK_SET);
+    if (fread(cd.data(), 1, cd.size(), f) == cd.size()) {
+        size_t at = 0;
+        for (unsigned n = 0; n < count && at + 46 <= cd.size(); n++) {
+            const unsigned name_len = u16(&cd[at + 28]), extra = u16(&cd[at + 30]), comment = u16(&cd[at + 32]);
+            if (at + 46 + name_len > cd.size())
+                break;
+            names.emplace_back((const char *)&cd[at + 46], name_len);
+            at += 46 + name_len + extra + comment;
+        }
+    }
+    fclose(f);
+    return names;
+}
+
+static std::string lower(std::string s)
+{
+    for (auto &c : s)
+        c = (char)tolower((unsigned char)c);
+    return s;
+}
+
+/* The program a ZIP of a game runs: its folder (when everything is in one)
+ * and the one .exe/.com/.bat there that is not a setup program, the one
+ * named as the folder or the ZIP if there are more; empty when unsure */
+static void zip_program(const std::string &path, std::string &folder, std::string &program)
+{
+    const std::vector<std::string> names = zip_names(path);
+    folder.clear();
+    program.clear();
+    if (names.empty())
+        return;
+    std::string top;
+    bool one_top = true;
+    for (const auto &n : names) {
+        const size_t slash = n.find('/');
+        const std::string t = slash == std::string::npos ? std::string() : n.substr(0, slash);
+        if (t.empty() || (!top.empty() && t != top)) {
+            one_top = false;
+            break;
+        }
+        top = t;
+    }
+    if (one_top)
+        folder = top;
+    std::string base = path.substr(path.find_last_of("/\\") + 1);
+    base = lower(base.substr(0, base.find_first_of(" .(")));
+    std::vector<std::string> found;
+    for (const auto &n : names) {
+        std::string rel = one_top ? n.substr(top.size() + 1) : n;
+        if (rel.empty() || rel.find('/') != std::string::npos || rel.size() < 5)
+            continue;
+        const std::string l = lower(rel), ext = l.substr(l.size() - 4);
+        if (ext != ".exe" && ext != ".com" && ext != ".bat")
+            continue;
+        if (l.find("setup") != std::string::npos || l.find("install") != std::string::npos ||
+            l.find("config") != std::string::npos || l.find("setsound") != std::string::npos)
+            continue;
+        found.push_back(rel);
+    }
+    if (found.size() == 1) {
+        program = found[0];
+        return;
+    }
+    const std::string want = lower(one_top ? top.substr(0, top.find_first_of(" .(")) : base);
+    for (const auto &rel : found) {
+        const std::string l = lower(rel);
+        if (l.substr(0, l.size() - 4) == want || l.substr(0, l.size() - 4) == base) {
+            program = rel;
+            return;
+        }
+    }
+}
+
 static void emu_entry(void)
 {
     std::vector<std::string> args;
@@ -137,8 +248,33 @@ static void emu_entry(void)
     args.push_back("sdl usescancodes=false");
     args.push_back("-set");
     args.push_back("mixer rate=48000");
-    if (!content_path.empty())
+    /* closing the content quits without asking */
+    args.push_back("-set");
+    args.push_back("dosbox quit warning=false");
+    const std::string ext = content_path.size() > 4 ? lower(content_path.substr(content_path.size() - 4)) : "";
+    if (ext == ".zip" || ext == ".7z") {
+        /* mounted as C: (physfs), the game's program run if it is clear
+         * which one; else at the prompt in its folder */
+        std::string folder, program;
+        if (ext == ".zip")
+            zip_program(content_path, folder, program);
+        args.push_back("-c");
+        args.push_back("MOUNT C \"" + content_path + "\"");
+        args.push_back("-c");
+        args.push_back("C:");
+        if (!folder.empty()) {
+            args.push_back("-c");
+            args.push_back("CD \"" + folder + "\"");
+        }
+        if (!program.empty()) {
+            args.push_back("-c");
+            args.push_back(program);
+        }
+        log_printf(RETRO_LOG_INFO, "[dosbox-x] %s: folder \"%s\", program \"%s\"\n", content_path.c_str(),
+                   folder.c_str(), program.c_str());
+    } else if (!content_path.empty()) {
         args.push_back(content_path);
+    }
 
     std::vector<char *> argv;
     for (auto &a : args)
@@ -238,7 +374,7 @@ RETRO_API void retro_get_system_info(struct retro_system_info *info)
     memset(info, 0, sizeof(*info));
     info->library_name = "DOSBox-X";
     info->library_version = "2026.12.01";
-    info->valid_extensions = "exe|com|bat|conf|img|ima|vhd|iso|cue|zip";
+    info->valid_extensions = "exe|com|bat|conf|img|ima|vhd|iso|cue|zip|7z";
     info->need_fullpath = true;
     info->block_extract = true;
 }
@@ -297,8 +433,22 @@ RETRO_API bool retro_load_game_special(unsigned, const struct retro_game_info *,
 
 RETRO_API void retro_unload_game(void)
 {
-    /* DOSBox-X keeps its state in globals and does not shut down halfway
-     * through; the emulation thread is left as it is */
+    /* DOSBox-X quits as when its window is closed (SDL_QUIT), and runs
+     * its shutdown on the emulation thread until dosbox_main returns */
+    if (emu_thread && !emu_done) {
+        SDL_Event ev;
+        memset(&ev, 0, sizeof(ev));
+        ev.type = SDL_QUIT;
+        SDL_PushEvent(&ev);
+        for (int i = 0; i < 600 && !emu_done; i++)
+            co_switch(emu_thread);
+        if (!emu_done)
+            log_printf(RETRO_LOG_WARN, "[dosbox-x] did not shut down\n");
+    }
+    if (emu_thread && emu_done) {
+        co_delete(emu_thread);
+        emu_thread = nullptr;
+    }
 }
 
 RETRO_API unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
