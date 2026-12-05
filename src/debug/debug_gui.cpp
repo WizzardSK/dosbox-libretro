@@ -775,6 +775,14 @@ void DEBUG_ShowMsg(char const* format,...) {
     /* remove newlines if present */
     while (len > 0 && buf[len-1] == '\n') buf[--len] = 0;
 
+#ifdef __LIBRETRO__
+    {
+        /* the frontend's log: the core has no console */
+        extern void libretro_log_msg(const char *msg);
+        libretro_log_msg(buf);
+    }
+#endif
+
 #if C_DEBUG
 # if defined(C_DOSBOX_AGENT)
     if (agent_output_capture_active) {

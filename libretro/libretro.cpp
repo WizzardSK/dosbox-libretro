@@ -133,6 +133,11 @@ bool libretro_reset_requested(void)
     return r;
 }
 
+void libretro_log_msg(const char *msg)
+{
+    log_printf(RETRO_LOG_INFO, "[dosbox-x] %s\n", msg);
+}
+
 [[noreturn]] void libretro_emu_exit(const char *why)
 {
     log_printf(RETRO_LOG_ERROR, "[dosbox-x] %s", why);
