@@ -1,0 +1,31 @@
+name: libretro
+on:
+  push:
+    branches: [dosbox-x]
+    paths-ignore: ['.github/workflows/libretro-probe.yml']
+  workflow_dispatch:
+jobs:
+  linux-x64:
+    runs-on: ubuntu-22.04
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: true
+    - name: Build
+      run: |
+        set +e
+        make -C libretro -k -j$(nproc) > make.log 2>&1; rc=$?
+        echo "make exit $rc"
+        echo "ERRORS-BEGIN"
+        grep -E "error:|undefined reference|No rule to make" make.log | sort | uniq -c | sort -rn | head -80
+        echo "ERRORS-END"
+        tail -5 make.log
+        ls -la libretro/*.so 2>/dev/null && ldd libretro/dosbox_x_libretro.so
+        exit $rc
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: dosbox_x_libretro-linux-x64
+        path: |
+          libretro/dosbox_x_libretro.so
+          make.log

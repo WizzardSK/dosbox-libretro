@@ -68,6 +68,10 @@ static void DUMMY_UpdateRects(_THIS, int numrects, SDL_Rect *rects);
 
 static int DUMMY_Available(void)
 {
+#ifdef __LIBRETRO__
+	/* the only video driver the libretro core has */
+	return(1);
+#endif
 	const char *envr = SDL_getenv("SDL_VIDEODRIVER");
 	if ((envr) && (SDL_strcmp(envr, DUMMYVID_DRIVER_NAME) == 0)) {
 		return(1);
@@ -146,8 +150,14 @@ int DUMMY_VideoInit(_THIS, SDL_PixelFormat *vformat)
 
 	/* Determine the screen depth (use default 8-bit depth) */
 	/* we change this during the SDL_SetVideoMode implementation... */
+#ifdef __LIBRETRO__
+	/* the libretro core hands XRGB8888 frames to the frontend */
+	vformat->BitsPerPixel = 32;
+	vformat->BytesPerPixel = 4;
+#else
 	vformat->BitsPerPixel = 8;
 	vformat->BytesPerPixel = 1;
+#endif
 
 	/* We're done! */
 	return(0);

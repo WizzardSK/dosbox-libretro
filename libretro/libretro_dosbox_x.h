@@ -1,0 +1,16 @@
+/* What DOSBox-X calls in the libretro core (libretro/libretro.cpp) */
+#ifndef LIBRETRO_DOSBOX_X_H
+#define LIBRETRO_DOSBOX_X_H
+
+#ifdef __LIBRETRO__
+struct SDL_Surface;
+
+/* back to the frontend: a frame's worth of emulated time has run */
+void libretro_yield(void);
+/* the milliseconds of emulated time the next frame runs */
+unsigned libretro_frame_ms(void);
+/* DOSBox-X has drawn a frame into this surface */
+void libretro_present(SDL_Surface *surface);
+#endif
+
+#endif

@@ -52,6 +52,7 @@
 #include <ctime>
 #include <unistd.h>
 #include "dosbox.h"
+#include "libretro_dosbox_x.h"
 #if defined(C_DEBUG) && defined(C_DOSBOX_AGENT)
 #include "agent/agent_bridge.h"
 #endif // defined(C_DEBUG) && defined(C_DOSBOX_AGENT)
@@ -570,6 +571,14 @@ static Bitu Normal_Loop(void) {
 }
 
 void increaseticks() { //Make it return ticksRemain and set it in the function above to remove the global variable.
+#ifdef __LIBRETRO__
+    /* the frontend paces the emulation: one frame's worth of emulated
+     * time per retro_run, nothing measured or slept here */
+    libretro_yield();
+    ticksRemain = libretro_frame_ms();
+    ticksLast = GetTicks();
+    return;
+#endif
     static int32_t lastsleepDone = -1;
     static Bitu sleep1count = 0;
     if (GCC_UNLIKELY(ticksLocked)) { // For Fast Forward Mode

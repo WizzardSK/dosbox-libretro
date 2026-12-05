@@ -140,6 +140,7 @@ char* revert_escape_newlines(const char* aMessage);
 #include "control.h"
 #include "dos_inc.h"
 #include "dosbox.h"
+#include "libretro_dosbox_x.h"
 #include "menudef.h"
 #include "pic.h"
 #include "timer.h"
@@ -3385,6 +3386,9 @@ switch_type:
     {
         case SCREEN_SURFACE:
             OUTPUT_SURFACE_EndUpdate(changedLines);
+#ifdef __LIBRETRO__
+            libretro_present(sdl.surface);
+#endif
             break;
 
 #if C_OPENGL
@@ -8504,7 +8508,12 @@ void jsc_run(const char *jskey) {
 void DISP2_Init(uint8_t color), DISP2_Shut();
 //extern void UI_Init(void);
 void grGlideShutdown(void);
+#ifdef __LIBRETRO__
+/* the libretro core runs this on its emulation thread (libretro/libretro.cpp) */
+int dosbox_main(int argc, char* argv[]) {
+#else
 int main(int argc, char* argv[]) SDL_MAIN_NOEXCEPT {
+#endif
 #if (defined __i386__ || defined __x86_64__) && (!defined IS_OLDMACOS && (defined BSD || defined LINUX))
     dropPrivilegesTemp();
 #endif

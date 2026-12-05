@@ -46,6 +46,9 @@ static void DUMMYAUD_CloseAudio(_THIS);
 /* Audio driver bootstrap functions */
 static int DUMMYAUD_Available(void)
 {
+#ifdef __LIBRETRO__
+	return(1);
+#endif
 	const char *envr = SDL_getenv("SDL_AUDIODRIVER");
 	if (envr && (SDL_strcmp(envr, DUMMYAUD_DRIVER_NAME) == 0)) {
 		return(1);

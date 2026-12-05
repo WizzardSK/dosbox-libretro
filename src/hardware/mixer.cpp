@@ -806,6 +806,19 @@ static void MIXER_Mix(void) {
     MIXER_FillUp();
 }
 
+static void SDLCALL MIXER_CallBack(void * userdata, Uint8 *stream, int len);
+
+#ifdef __LIBRETRO__
+/* The libretro core takes this frame's samples, as SDL's audio thread would */
+void MIXER_LibretroPull(int16_t *out, unsigned frames) {
+    MIXER_CallBack(NULL, (Uint8*)out, (int)(frames * MIXER_SSIZE));
+}
+
+unsigned MIXER_LibretroRate(void) {
+    return mixer.freq;
+}
+#endif
+
 static void SDLCALL MIXER_CallBack(void * userdata, Uint8 *stream, int len) {
     (void)userdata;//UNUSED
     int32_t volscale1 = (int32_t)(mixer.mastervol[0] * (1 << MIXER_VOLSHIFT));
@@ -1185,6 +1198,8 @@ void MIXER_Init() {
         TIMER_AddTickHandler(MIXER_Mix);
 #ifdef C_SDL2
     } else if ((SDL2_AudioDevice=SDL_OpenAudioDevice(NULL, 0, &spec, &obtained, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE | SDL_AUDIO_ALLOW_SAMPLES_CHANGE)) == 0) {
+#elif defined(__LIBRETRO__)
+    } else if ((obtained = spec, false)) { /* the core takes the samples, MIXER_LibretroPull */
 #else
     } else if (SDL_OpenAudio(&spec, &obtained) <0 ) {
 #endif
