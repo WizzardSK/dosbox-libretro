@@ -96,7 +96,7 @@
 #endif
 
 #if !defined(FLUIDINC)
-#include <cstdint>
+#include <stdint.h>
 
 typedef uintptr_t Bitu;
 typedef intptr_t Bits;

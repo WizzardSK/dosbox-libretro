@@ -2,7 +2,10 @@
 # Windows, macOS and OS/2 only files, Direct3D, gamelink, the agent and the
 # libraries configure leaves out by default are not listed)
 
-INCFLAGS += -I$(CORE_DIR)/libretro -I$(CORE_DIR)/include -I$(CORE_DIR)/src -I$(CORE_DIR)/vs/sdl/include \
+INCFLAGS += -I$(CORE_DIR)/libretro -I$(CORE_DIR)/include -I$(CORE_DIR)/src -I$(CORE_DIR)/vs/sdl/include -I$(CORE_DIR) \
+            -I$(CORE_DIR)/src/cpu -I$(CORE_DIR)/src/aviwriter \
+            -I$(CORE_DIR)/src/hardware/snd_pc98/sound -I$(CORE_DIR)/src/hardware/snd_pc98/common \
+            -I$(CORE_DIR)/src/hardware/snd_pc98/generic -I$(CORE_DIR)/src/hardware/snd_pc98/sound/getsnd \
             -I$(CORE_DIR)/libretro/libretro-common/include
 
 SOURCES_CXX := \
@@ -255,8 +258,6 @@ SOURCES_CXX := \
 	$(CORE_DIR)/src/ints/imagedisk_nfd.cpp \
 	$(CORE_DIR)/src/ints/imagedisk_teledisk.cpp \
 	$(CORE_DIR)/src/ints/imagedisk_vfd.cpp \
-	$(CORE_DIR)/src/libs/decoders/mp3.cpp \
-	$(CORE_DIR)/src/libs/decoders/mp3_seek_table.cpp \
 	$(CORE_DIR)/src/libs/gui_tk/gui_tk.cpp \
 	$(CORE_DIR)/src/libs/passthroughio/passthroughio.cpp \
 	$(CORE_DIR)/src/libs/zmbv/zmbv.cpp \
@@ -324,10 +325,6 @@ SOURCES_C := \
 	$(CORE_DIR)/src/hardware/RetroWaveLib/RetroWave.c \
 	$(CORE_DIR)/src/hardware/esfmu/esfm.c \
 	$(CORE_DIR)/src/hardware/esfmu/esfm_registers.c \
-	$(CORE_DIR)/src/libs/decoders/flac.c \
-	$(CORE_DIR)/src/libs/decoders/SDL_sound.c \
-	$(CORE_DIR)/src/libs/decoders/vorbis.c \
-	$(CORE_DIR)/src/libs/decoders/wav.c \
 	$(CORE_DIR)/vs/sdl/src/SDL.c \
 	$(CORE_DIR)/vs/sdl/src/SDL_error.c \
 	$(CORE_DIR)/vs/sdl/src/SDL_fatal.c \
