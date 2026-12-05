@@ -34,15 +34,15 @@ jobs:
         case "${{ matrix.name }}" in
         linux-i686)
           docker run --rm --platform linux/386 -v "$PWD":/src -w /src i386/ubuntu:focal bash -c "apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq g++ make >/dev/null && make -C libretro -k -j$N" > make.log 2>&1; rc=$?
-          OUT=libretro/dosbox_x_libretro.so ;;
+          OUT=libretro/dosbox_libretro.so ;;
         windows-*|webos-*)
           sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq ${{ matrix.pkg }} >/dev/null
           T=${{ matrix.triplet }}; S=; case $T in *mingw32) S=-posix; P=win;; *) P=webos;; esac
           make -C libretro -k -j$N platform=$P CC=$T-gcc$S CXX=$T-g++$S AR=$T-ar > make.log 2>&1; rc=$?
-          OUT=$(ls libretro/dosbox_x_libretro.dll libretro/dosbox_x_libretro.so 2>/dev/null) ;;
+          OUT=$(ls libretro/dosbox_libretro.dll libretro/dosbox_libretro.so 2>/dev/null) ;;
         osx-*)
           make -C libretro -k -j$N platform=osx > make.log 2>&1; rc=$?
-          OUT=libretro/dosbox_x_libretro.dylib ;;
+          OUT=libretro/dosbox_libretro.dylib ;;
         android-*)
           $ANDROID_NDK_LATEST_HOME/ndk-build -C libretro/jni -k -j$N APP_ABI=${{ matrix.abi }} > make.log 2>&1; rc=$?
           OUT=libretro/libs/${{ matrix.abi }}/libretro.so ;;
@@ -58,7 +58,7 @@ jobs:
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: dosbox_x_libretro-${{ matrix.name }}
+        name: dosbox_libretro-${{ matrix.name }}
         path: |
           out/
           make.log

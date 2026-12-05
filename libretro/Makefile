@@ -1,7 +1,7 @@
 # DOSBox-X libretro core: make -C libretro [platform=...]
 
 CORE_DIR := ..
-TARGET_NAME := dosbox_x
+TARGET_NAME := dosbox
 
 ifeq ($(platform),)
 platform = unix
@@ -26,6 +26,13 @@ SHARED := -dynamiclib
 LIBS += -framework CoreFoundation -framework CoreServices -framework CoreGraphics \
         -framework AudioToolbox -framework AudioUnit -framework CoreMIDI -framework Carbon
 PLATFORM_DEFINES := -DHAVE_POSIX_MEMALIGN=1
+ifeq ($(CROSS_COMPILE),1)
+# the buildbot's osx-arm64 job: target and SDK from the environment
+TARGET_RULE := -target $(LIBRETRO_APPLE_PLATFORM) -isysroot $(LIBRETRO_APPLE_ISYSROOT)
+CFLAGS += $(TARGET_RULE)
+CXXFLAGS += $(TARGET_RULE)
+LDFLAGS += $(TARGET_RULE)
+endif
 else ifeq ($(platform), libnx)
 # Nintendo Switch (libnx): a static core linked into RetroArch
 include $(DEVKITPRO)/libnx/switch_rules
