@@ -115,6 +115,14 @@ void libretro_present(SDL_Surface *surface)
     frame_new = true;
 }
 
+extern "C" int libretro_putenv(const char *s)
+{
+    const char *eq = strchr(s, '=');
+    if (!eq)
+        return unsetenv(s);
+    return setenv(std::string(s, (size_t)(eq - s)).c_str(), eq + 1, 1);
+}
+
 static bool reset_requested;
 
 bool libretro_reset_requested(void)

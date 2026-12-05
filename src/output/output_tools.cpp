@@ -36,6 +36,10 @@
 #include <output/output_surface.h>
 #include <output/output_ttf.h>
 #include <output/output_direct3d11.h>
+#ifdef __LIBRETRO__
+#include "libretro_dosbox_x.h"
+#define putenv(s) libretro_putenv(s)
+#endif
 
 #if C_METAL
 void OUTPUT_Metal_Select();

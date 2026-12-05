@@ -21,3 +21,12 @@ void libretro_emu_exit(const char *why);
 #endif
 
 #endif
+
+/* putenv() keeps the string itself in the environment: from a core, that
+ * memory is gone once the frontend unloads it, and its next getenv()
+ * crashes. The value is copied instead (setenv) */
+#ifdef __cplusplus
+extern "C"
+#endif
+int libretro_putenv(const char *s);
+

@@ -141,6 +141,10 @@ char* revert_escape_newlines(const char* aMessage);
 #include "dos_inc.h"
 #include "dosbox.h"
 #include "libretro_dosbox_x.h"
+#ifdef __LIBRETRO__
+#define putenv(s) libretro_putenv(s)
+#define SDL_putenv(s) libretro_putenv(s)
+#endif
 #include "menudef.h"
 #include "pic.h"
 #include "timer.h"
