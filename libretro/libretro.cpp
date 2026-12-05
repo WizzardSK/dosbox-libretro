@@ -115,6 +115,15 @@ void libretro_present(SDL_Surface *surface)
     frame_new = true;
 }
 
+static bool reset_requested;
+
+bool libretro_reset_requested(void)
+{
+    const bool r = reset_requested;
+    reset_requested = false;
+    return r;
+}
+
 [[noreturn]] void libretro_emu_exit(const char *why)
 {
     log_printf(RETRO_LOG_ERROR, "[dosbox-x] %s", why);
@@ -448,6 +457,9 @@ RETRO_API void retro_set_controller_port_device(unsigned, unsigned) { }
 
 RETRO_API void retro_reset(void)
 {
+    /* the guest reboots (as DOSBox-X's own Reboot), on the emulation
+     * thread at its next frame */
+    reset_requested = true;
 }
 
 RETRO_API bool retro_load_game(const struct retro_game_info *game)

@@ -585,6 +585,12 @@ void increaseticks() { //Make it return ticksRemain and set it in the function a
             busy_us += std::chrono::duration_cast<std::chrono::microseconds>(
                            std::chrono::steady_clock::now() - resumed).count();
         libretro_yield();
+        if (libretro_reset_requested()) {
+            /* Normal_Loop passes it on: the machine reboots */
+            measuring = false;
+            busy_us = sched_ms = 0;
+            throw int(3);
+        }
         resumed = std::chrono::steady_clock::now();
         measuring = true;
         ticksRemain = libretro_frame_ms();

@@ -11,6 +11,8 @@ void libretro_yield(void);
 unsigned libretro_frame_ms(void);
 /* DOSBox-X has drawn a frame into this surface */
 void libretro_present(SDL_Surface *surface);
+/* the frontend asked for a reset since the last call (cleared) */
+bool libretro_reset_requested(void);
 /* DOSBox-X has stopped on an error (E_Exit): never returns */
 #ifdef __cplusplus
 [[noreturn]]
