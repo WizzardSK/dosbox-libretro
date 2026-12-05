@@ -123,10 +123,12 @@ bool disney_init;
 /* callbacks */
 void retro_set_video_refresh(retro_video_refresh_t cb)
 {
+    switch2Step("retro_set_video_refresh");
     video_cb = cb;
 }
 void retro_set_input_poll(retro_input_poll_t cb)
 {
+    switch2Step("retro_set_input_poll");
     poll_cb = cb;
 }
 void retro_set_input_state(retro_input_state_t cb)
@@ -1507,6 +1509,7 @@ void restart_program(std::vector<std::string>& /*parameters*/)
 
 auto retro_api_version() -> unsigned
 {
+    switch2Step("retro_api_version");
     return RETRO_API_VERSION;
 }
 
@@ -1594,6 +1597,7 @@ void retro_set_controller_port_device(const unsigned port, const unsigned device
 
 void retro_get_system_info(retro_system_info* const info)
 {
+    switch2Step("retro_get_system_info");
     info->library_name = retro_library_name.c_str();
     info->library_version = CORE_VERSION;
     info->valid_extensions = "exe|com|bat|conf|cue|iso|img|zip";
@@ -1830,6 +1834,7 @@ auto retro_load_game_special(
     const unsigned /*game_type*/, const retro_game_info* const /*info*/, const size_t /*num_info*/)
     -> bool
 {
+    switch2Step("retro_load_game_special");
     return false;
 }
 

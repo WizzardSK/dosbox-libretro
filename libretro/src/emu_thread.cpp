@@ -223,10 +223,15 @@ void switch2Step(const char* what)
         std::fclose(f);
     }
 }
-// written when the library is loaded, before any retro_* call
-__attribute__((constructor)) static void switch2StepLoaded()
+// written when the library is loaded, before any other static
+// initialisation, and when it is unloaded
+__attribute__((constructor(101))) static void switch2StepLoaded()
 {
     switch2Step("library loaded");
+}
+__attribute__((destructor(101))) static void switch2StepUnloaded()
+{
+    switch2Step("library unloaded");
 }
 #else
 void switch2Step(const char*) {}
