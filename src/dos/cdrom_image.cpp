@@ -64,6 +64,10 @@
 #pragma pop_macro("__inline__")
 #endif
 #include "src/libs/libchdr/chd.h"
+#ifdef __LIBRETRO__
+#include <memory>
+#include "libretro_vfs.h"
+#endif
 #include "src/libs/libchdr/libchdr_chd.c"
 #include "src/libs/libchdr/libchdr_cdrom.c"
 #include "src/libs/libchdr/libchdr_flac.c"
@@ -114,7 +118,13 @@ using tracks_size_t    = vector<CDROM_Interface_Image::Track>::size_type;
 CDROM_Interface_Image::BinaryFile::BinaryFile(const char *filename, bool &error)
         :TrackFile(RAW_SECTOR_SIZE)
 {
+#ifdef __LIBRETRO__
+	file = lrvfs_istream(filename, true);
+	if (!file) /* a failed stream, as before */
+		file = new ifstream(filename, ios::in | ios::binary);
+#else
 	file = new ifstream(filename, ios::in | ios::binary);
+#endif
 	// If new fails, an exception is generated and scope leaves this constructor
 	error = file->fail();
 #if defined(WIN32) && !defined(__MINGW32__) // Wengier: disable for MinGW for now but it appears to work on my MinGW version
@@ -1175,9 +1185,15 @@ bool CDROM_Interface_Image::LoadCloneCDSheet(const char *cuefile) {
 	char tmp[MAX_FILENAME_LENGTH];  // dirname can change its argument
 	safe_strncpy(tmp, cuefile, MAX_FILENAME_LENGTH);
 	string pathname(dirname(tmp));
+#ifdef __LIBRETRO__
+	std::unique_ptr<istream> in_stream(lrvfs_istream(cuefile, false));
+	if (!in_stream) return false;
+	istream &in = *in_stream;
+#else
 	ifstream in;
 	in.open(cuefile, ios::in);
 	if (in.fail()) return false;
+#endif
 
 	bool error = true;
 	track.file = new BinaryFile(imgfile.c_str(), error);
@@ -1357,9 +1373,15 @@ bool CDROM_Interface_Image::LoadCueSheet(const char *cuefile)
 	char tmp[MAX_FILENAME_LENGTH];  // dirname can change its argument
 	safe_strncpy(tmp, cuefile, MAX_FILENAME_LENGTH);
 	string pathname(dirname(tmp));
+#ifdef __LIBRETRO__
+	std::unique_ptr<istream> in_stream(lrvfs_istream(cuefile, false));
+	if (!in_stream) return false;
+	istream &in = *in_stream;
+#else
 	ifstream in;
 	in.open(cuefile, ios::in);
 	if (in.fail()) return false;
+#endif
 
 	while(!in.eof()) {
 		// get next line
@@ -1724,6 +1746,9 @@ bool CDROM_Interface_Image::HasAudioTrack(void) const
 bool CDROM_Interface_Image::GetRealFileName(string &filename, string &pathname) const
 {
 	// check if file exists
+#ifdef __LIBRETRO__
+#define stat(p, b) lrvfs_stat_any(p, b)
+#endif
 	struct stat test;
 	if (stat(filename.c_str(), &test) == 0) {
 		return true;
@@ -1778,6 +1803,9 @@ bool CDROM_Interface_Image::GetRealFileName(string &filename, string &pathname) 
 #endif
 	return false;
 }
+#ifdef __LIBRETRO__
+#undef stat
+#endif
 
 bool CDROM_Interface_Image::GetCueKeyword(string &keyword, istream &in) const
 {

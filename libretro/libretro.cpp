@@ -329,6 +329,13 @@ static void emu_entry(void)
         }
         log_printf(RETRO_LOG_INFO, "[dosbox-x] %s: folder \"%s\", program \"%s\"\n", content_path.c_str(),
                    folder.c_str(), program.c_str());
+    } else if (ext == ".iso" || ext == ".cue" || ext == ".chd") {
+        /* a CD in D:, the prompt there (its own command line would mount
+         * the image's folder as C:, no folder of the frontend's VFS) */
+        args.push_back("-c");
+        args.push_back("IMGMOUNT D \"" + content_path + "\" -t iso");
+        args.push_back("-c");
+        args.push_back("D:");
     } else if (!content_path.empty()) {
         args.push_back(content_path);
     }
@@ -434,7 +441,7 @@ RETRO_API void retro_get_system_info(struct retro_system_info *info)
     memset(info, 0, sizeof(*info));
     info->library_name = "DOSBox-X";
     info->library_version = "2026.12.01";
-    info->valid_extensions = "exe|com|bat|conf|img|ima|vhd|iso|cue|zip|7z";
+    info->valid_extensions = "exe|com|bat|conf|img|ima|vhd|iso|cue|chd|zip|7z";
     info->need_fullpath = true;
     info->block_extract = true;
 }

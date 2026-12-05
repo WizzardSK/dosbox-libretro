@@ -3210,7 +3210,11 @@ static core_file *core_stdio_fopen(char const *path) {
 	core_file *file = (core_file*) malloc(sizeof(core_file));
 	if (!file)
 		return NULL;
+#ifdef __LIBRETRO__
+	if (!(file->argp = lrvfs_fopen_any(path, "rb"))) {
+#else
 	if (!(file->argp = fopen(path, "rb"))) {
+#endif
 		free(file);
 		return NULL;
 	}

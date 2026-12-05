@@ -33,6 +33,12 @@ void lrvfs_closedir(void *dir);
 
 #ifdef __cplusplus
 }
+
+#include <istream>
+/* An input stream on the file: the frontend's VFS for its paths, an
+ * ifstream for others; nullptr when it could not be opened (CD images and
+ * cue sheets are read through C++ streams) */
+std::istream *lrvfs_istream(const char *path, bool binary);
 #endif
 
 #endif

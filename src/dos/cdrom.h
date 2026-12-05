@@ -289,7 +289,7 @@ private:
 		int64_t           getLength() override;
 		void setAudioPosition(uint32_t pos) override { audio_pos = pos; }
 	private:
-		std::ifstream   *file;
+		std::istream    *file;
 	};
 
 	class AudioFile : public TrackFile {

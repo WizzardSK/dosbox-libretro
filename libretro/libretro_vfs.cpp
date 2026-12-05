@@ -8,6 +8,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <unistd.h>
 
@@ -115,6 +116,82 @@ static FILE *vfs_fopen(const char *path, const char *mode)
     return f;
 }
 #endif
+
+/* ---- std::istream on a VFS handle ---- */
+
+namespace {
+
+class VfsBuf : public std::streambuf {
+public:
+    explicit VfsBuf(struct retro_vfs_file_handle *h) : h(h) { setg(buf, buf, buf); }
+    ~VfsBuf() override { vfs->close(h); }
+
+protected:
+    int_type underflow() override
+    {
+        if (gptr() < egptr())
+            return traits_type::to_int_type(*gptr());
+        const int64_t n = vfs->read(h, buf, sizeof(buf));
+        if (n <= 0)
+            return traits_type::eof();
+        setg(buf, buf, buf + n);
+        return traits_type::to_int_type(*gptr());
+    }
+
+    pos_type seekoff(off_type off, std::ios_base::seekdir dir, std::ios_base::openmode) override
+    {
+        int64_t at;
+        if (dir == std::ios_base::cur) {
+            /* the handle is past what is still buffered */
+            at = vfs->tell(h) - (int64_t)(egptr() - gptr()) + off;
+        } else if (dir == std::ios_base::end) {
+            const int64_t size = vfs->size(h);
+            if (size < 0)
+                return pos_type(off_type(-1));
+            at = size + off;
+        } else {
+            at = off;
+        }
+        if (at < 0 || vfs->seek(h, at, RETRO_VFS_SEEK_POSITION_START) < 0)
+            return pos_type(off_type(-1));
+        setg(buf, buf, buf);
+        return pos_type(off_type(at));
+    }
+
+    pos_type seekpos(pos_type pos, std::ios_base::openmode which) override
+    {
+        return seekoff(off_type(pos), std::ios_base::beg, which);
+    }
+
+private:
+    struct retro_vfs_file_handle *h;
+    char buf[64 * 1024];
+};
+
+class VfsStream : public std::istream {
+public:
+    explicit VfsStream(struct retro_vfs_file_handle *h) : std::istream(nullptr), sb(h) { rdbuf(&sb); }
+
+private:
+    VfsBuf sb;
+};
+
+} // namespace
+
+std::istream *lrvfs_istream(const char *path, bool binary)
+{
+    if (lrvfs_is(path)) {
+        struct retro_vfs_file_handle *h =
+            vfs->open(path, RETRO_VFS_FILE_ACCESS_READ, RETRO_VFS_FILE_ACCESS_HINT_NONE);
+        return h ? new VfsStream(h) : nullptr;
+    }
+    std::ifstream *f = new std::ifstream(path, binary ? std::ios::in | std::ios::binary : std::ios::in);
+    if (f->fail()) {
+        delete f;
+        return nullptr;
+    }
+    return f;
+}
 
 FILE *lrvfs_fopen_any(const char *path, const char *mode)
 {

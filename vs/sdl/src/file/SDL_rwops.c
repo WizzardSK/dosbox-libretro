@@ -31,6 +31,9 @@
 
 #include "SDL_endian.h"
 #include "SDL_rwops.h"
+#ifdef __LIBRETRO__
+#include "libretro_vfs.h"
+#endif
 
 
 #if defined(__WIN32__) && !defined(__SYMBIAN32__)
@@ -517,6 +520,8 @@ SDL_RWops *SDL_RWFromFile(const char *file, const char *mode)
 		fp = fopen(mpath, mode);
 		SDL_free(mpath);
 	}
+#elif defined(__LIBRETRO__)
+	fp = lrvfs_fopen_any(file, mode); /* CD audio tracks through the frontend's VFS */
 #else
 	fp = fopen(file, mode);
 #endif
