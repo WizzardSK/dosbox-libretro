@@ -22,6 +22,26 @@ LIBS += -lpthread -lm
 else ifeq ($(platform), osx)
 TARGET := $(TARGET_NAME)_libretro.dylib
 SHARED := -dynamiclib
+else ifeq ($(platform), libnx)
+# Nintendo Switch (libnx): a static core linked into RetroArch
+include $(DEVKITPRO)/libnx/switch_rules
+TARGET := $(TARGET_NAME)_libretro_$(platform).a
+STATIC_LINKING := 1
+fpic := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE -ffunction-sections
+PLATFORM_DEFINES := -D__SWITCH__ -DHAVE_LIBNX -I$(LIBNX)/include
+else ifeq ($(platform), libounce)
+# Nintendo Switch 2 (libounce): a shared object, made into an NRO by elf2nro
+include $(DEVKITPRO)/libounce/switch2_cpu.mk
+CC := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-gcc
+CXX := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-g++
+AR := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-ar
+TARGET := $(TARGET_NAME)_libretro_$(platform).elf
+fpic := $(SWITCH2_CPU) -mtp=soft -fPIC -ftls-model=initial-exec
+PLATFORM_DEFINES := -D__SWITCH__ -D__SWITCH2__ -I$(DEVKITPRO)/libounce/include
+# switch2vars.sh with OUNCE_SHARED=1 (the buildbot) has the specs in
+# LDFLAGS already; given twice, the linker script is an error
+SWITCH2_SPECS := $(if $(findstring switch_shared.specs,$(LDFLAGS)),,-specs=$(DEVKITPRO)/libounce/switch_shared.specs)
+SHARED := -shared $(SWITCH2_SPECS) -Wl,-soname,$(TARGET_NAME)_libretro_$(platform).nro -Wl,-Bsymbolic -Wl,--version-script=link.T -Wl,-z,nodelete
 else ifneq ($(findstring win,$(platform)),)
 TARGET := $(TARGET_NAME)_libretro.dll
 SHARED := -shared -static-libgcc -static-libstdc++ -Wl,--version-script=link.T
@@ -31,7 +51,7 @@ endif
 
 include Makefile.common
 
-DEFINES := -D__LIBRETRO__ -DHAVE_CONFIG_H -DRESDIR=\"\"
+DEFINES := -D__LIBRETRO__ -DHAVE_CONFIG_H -DRESDIR=\"\" $(PLATFORM_DEFINES)
 # libpng from vs/ is built without its NEON filter sources
 DEFINES += -DPNG_ARM_NEON_OPT=0
 ifeq ($(DEBUG),1)
@@ -49,7 +69,17 @@ OBJECTS := $(SOURCES_CXX:.cpp=.o) $(SOURCES_C:.c=.o)
 all: $(TARGET)
 
 $(TARGET): $(OBJECTS)
+ifeq ($(STATIC_LINKING), 1)
+	$(AR) rcs $@ $(OBJECTS)
+else
 	$(CXX) $(fpic) $(SHARED) -o $@ $(OBJECTS) $(LDFLAGS) $(LIBS)
+endif
+
+ifeq ($(platform), libounce)
+all: $(TARGET_NAME)_libretro_$(platform).nro
+$(TARGET_NAME)_libretro_$(platform).nro: $(TARGET)
+	$(DEVKITPRO)/tools/bin/elf2nro $< $@
+endif
 
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<

@@ -31,6 +31,11 @@
 #else
 #undef C_DYNREC
 #endif
+/* Switch and Switch 2: the normal core for now (the dynamic core needs
+ * their JIT memory) */
+#if defined(HAVE_LIBNX) || defined(__SWITCH2__)
+#undef C_DYNREC
+#endif
 
 #if !defined(_WIN32) && !defined(HAVE_LIBNX) && !defined(__SWITCH2__)
 #define C_HAVE_MMAP 1
