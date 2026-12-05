@@ -54,6 +54,11 @@
 #endif
 #endif
 
+#ifdef __LIBRETRO__
+#include "libretro_vfs.h"
+#include "libretro_vfs_redirect.h" /* an image on the frontend's VFS is a file */
+#endif
+
 CDROM_Interface_SDL::CDROM_Interface_SDL(void) {
 }
 
