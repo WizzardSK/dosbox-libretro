@@ -223,6 +223,11 @@ void switch2Step(const char* what)
         std::fclose(f);
     }
 }
+extern "C" void switch2StepC(const char* step)
+{
+    switch2Step(step);
+}
+
 // written when the library is loaded, before any other static
 // initialisation, and when it is unloaded
 __attribute__((constructor(101))) static void switch2StepLoaded()

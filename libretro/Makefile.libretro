@@ -149,6 +149,8 @@ ifeq ($(platform), libounce)
 	TARGET := $(TARGET_NAME)_libretro_$(platform).elf
 	fpic := $(SWITCH2_CPU) -mtp=soft -fPIC -ftls-model=initial-exec
 	COMMONFLAGS += -D__SWITCH__ -D__SWITCH2__ -DUNIX_PORTABLE -I$(DEVKITPRO)/libounce/include
+	# every file writes a step when its initialisers run (crash hunt)
+	COMMONFLAGS += -include $(CURDIR)/src/switch2_tu_step.h
 	# SDL 1.2 takes these from the C library and sleeps with nanosleep
 	COMMONFLAGS += -DHAVE_STDLIB_H -DHAVE_STRING_H -DHAVE_MALLOC -DHAVE_CALLOC -DHAVE_REALLOC -DHAVE_FREE -DHAVE_MEMSET -DHAVE_STRLCPY -DSDL_TIMER_UNIX -DHAVE_NANOSLEEP
 	# switch2vars.sh with OUNCE_SHARED=1 (the buildbot) has the specs in
