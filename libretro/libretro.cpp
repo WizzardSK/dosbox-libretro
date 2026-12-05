@@ -627,6 +627,11 @@ static void osk_fill(unsigned x0, unsigned y0, unsigned w, unsigned h, uint32_t 
 static void osk_text(unsigned x0, unsigned y0, unsigned max_w, const char *s, unsigned scale, uint32_t color)
 {
     const unsigned len = (unsigned)strlen(s);
+    /* a label too wide for the key at this size is drawn at 1x */
+    if (scale > 1 && len * 8 * scale > max_w) {
+        y0 += 4 * (scale - 1);
+        scale = 1;
+    }
     unsigned tw = len * 8 * scale;
     unsigned chars = len;
     while (tw > max_w && chars > 1) {
