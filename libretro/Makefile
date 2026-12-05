@@ -32,6 +32,8 @@ endif
 include Makefile.common
 
 DEFINES := -D__LIBRETRO__ -DHAVE_CONFIG_H -DRESDIR=\"\"
+# libpng from vs/ is built without its NEON filter sources
+DEFINES += -DPNG_ARM_NEON_OPT=0
 ifeq ($(DEBUG),1)
 OPT := -O0 -g
 else
