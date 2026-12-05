@@ -11,11 +11,11 @@ jobs:
     - uses: actions/checkout@v4
     - name: Configure (no build)
       run: |
-        sudo apt-get update -qq && sudo apt-get install -y -qq autoconf automake libtool pkg-config nasm >/dev/null
+        sudo apt-get update -qq && sudo apt-get install -y -qq autoconf automake libtool pkg-config nasm libsdl1.2-dev >/dev/null
         ./autogen.sh >/dev/null 2>&1
         (cd vs/sdl && chmod +x configure && mkdir -p probe && cd probe && ../configure --enable-static --disable-shared --disable-video-x11 --disable-video-opengl --disable-x11-shared --disable-pulseaudio --disable-alsa --disable-oss --disable-esd --disable-arts --disable-nas --disable-video-fbcon --disable-video-directfb --disable-video-dga --disable-cdrom --disable-joystick >/dev/null) && cp vs/sdl/probe/include/SDL_config.h sdl_config.h
         mkdir -p probe-out && cp sdl_config.h probe-out/
-        ./configure --disable-debug --disable-sdl2 --disable-x11 --disable-alsa-midi --disable-libfluidsynth --disable-mt32 --disable-libslirp --disable-libpcap --disable-freetype --disable-printer > probe-out/configure.log 2>&1 || true
+        ./configure --disable-debug --disable-x11 --disable-alsa-midi --disable-libfluidsynth --disable-mt32 --disable-libslirp --disable-libpcap --disable-freetype --disable-printer > probe-out/configure.log 2>&1 || true
         cp config.h probe-out/ 2>/dev/null || true
         tail -40 probe-out/configure.log
         (cd src && make -n 2>/dev/null | grep -E "^(g\+\+|gcc)" | head -3) > probe-out/make-n.txt || true
