@@ -3830,8 +3830,15 @@ static void GUI_StartUp() {
     }
 
     SetPriority(sdl.priority.focus); //Assume focus on startup
+#ifdef __LIBRETRO__
+    /* the frontend hands over relative motion only, no pointer position: as
+     * a captured mouse, or Windows 9x's mouse stayed still until a click */
+    sdl.mouse.locked=true;
+    mouselocked=true; //Global for mapper
+#else
     sdl.mouse.locked=false;
     mouselocked=false; //Global for mapper
+#endif
     sdl.mouse.requestlock=false;
     sdl.desktop.full.fixed=false;
     const char* fullresolution=section->Get_string("fullresolution");
