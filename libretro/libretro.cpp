@@ -415,45 +415,14 @@ static void push_key(unsigned code, bool down)
 
 /* The frontend's key events (not every key polled each frame); the
  * frontend's own key repeats are left out, DOS repeats keys itself */
-static unsigned key_logged;
-
-static void key_change(unsigned keycode, bool down, const char *how)
-{
-    if (key_logged < 12) {
-        key_logged++;
-        log_printf(RETRO_LOG_INFO, "[dosbox-x] key %u %s (%s)\n", keycode, down ? "down" : "up", how);
-    }
-    key_down[keycode] = down;
-    push_key(keycode, down);
-}
-
 static void RETRO_CALLCONV keyboard_event(bool down, unsigned keycode, uint32_t character, uint16_t key_modifiers)
 {
     (void)character;
     (void)key_modifiers;
     if (keycode == 0 || keycode >= RETROK_LAST || key_down[keycode] == down)
         return;
-    key_change(keycode, down, "callback");
-}
-
-/* The keyboard's state as the frontend polls it, besides its key events:
- * a frontend may hand the core only one of the two (keys did not reach
- * Windows 3.1 in RetroArch on Wayland). A key both report changes once.
- * Used only once the poll has shown a key down: a frontend that only sends
- * events polls every key as up, which would let go of them at once. */
-static bool poll_seen;
-
-static void poll_keyboard(void)
-{
-    for (unsigned k = 1; k < RETROK_LAST; k++) {
-        const bool down = input_state_cb(0, RETRO_DEVICE_KEYBOARD, 0, k) != 0;
-        if (down && !poll_seen) {
-            poll_seen = true;
-            log_printf(RETRO_LOG_INFO, "[dosbox-x] the frontend's keyboard is polled too\n");
-        }
-        if (poll_seen && down != key_down[k])
-            key_change(k, down, "poll");
-    }
+    key_down[keycode] = down;
+    push_key(keycode, down);
 }
 
 static bool mouse_buttons[3];
@@ -972,7 +941,6 @@ RETRO_API unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
 RETRO_API void retro_run(void)
 {
     input_poll_cb();
-    poll_keyboard();
     poll_mouse();
     poll_pad();
 
