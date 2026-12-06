@@ -840,7 +840,11 @@ bool physfsFile::prepareWrite() {
 bool physfsFile::Close() {
 	// only close if one reference left
 	if (refCtr==1) {
-		PHYSFS_close(fhandle);
+		/* PHYSFS_deinit() has closed every handle already when the last drive
+		   went first: at exit, the drives are shut down before a ZIP drive
+		   converted to FAT for BOOT closes its files (a crash on quitting
+		   eXoWin9x games) */
+		if (fhandle && PHYSFS_isInit()) PHYSFS_close(fhandle);
 		fhandle = nullptr;
 		open = false;
 	};
