@@ -2,7 +2,7 @@
 !define VER_MINOR 74
 !define APP_NAME "DOSBox ${VER_MAYOR}.${VER_MINOR} Installer"
 !define COMP_NAME "DOSBox Team"
-!define COPYRIGHT "Copyright © 2002-2021 DOSBox Team"
+!define COPYRIGHT "Copyright © 2002-2014 DOSBox Team"
 !define DESCRIPTION "DOSBox Installer"
 
 VIProductVersion "${VER_MAYOR}.${VER_MINOR}.0.0"
@@ -87,7 +87,7 @@ SetShellVarContext all
   CreateShortCut "$SMPROGRAMS\DOSBox-${VER_MAYOR}.${VER_MINOR}\Extras\Video\Video instructions.lnk" "$INSTDIR\Video Codec\Video Instructions.txt"
 ;change outpath so the working directory gets set to zmbv
 SetOutPath "$INSTDIR\Video Codec"
-  ; Shortcut creation depends on wether we are 9x of NT
+  ; Shortcut creation depends on whether we are 9x of NT
   ClearErrors
   ReadRegStr $R0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" CurrentVersion
   IfErrors we_9x we_nt
