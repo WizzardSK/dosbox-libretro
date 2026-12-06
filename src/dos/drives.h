@@ -180,6 +180,8 @@ public:
 	const char *GetInfo(void) override;
 	virtual const char *getOverlaydir(void);
 	virtual bool setOverlaydir(const char * name);
+	/* the drive's root is this folder inside the archive */
+	bool setSubdir(const char * sub);
 	Bits UnMount() override;
 	virtual ~physfsDrive(void);
 

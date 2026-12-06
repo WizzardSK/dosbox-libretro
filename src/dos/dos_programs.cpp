@@ -1485,6 +1485,28 @@ public:
             bool is_physfs = false;
 #endif
             struct stat test;
+#if defined(__LIBRETRO__)
+            /* "game.zip/Folder": the archive mounted, with that folder in it
+             * as the drive's root (eXoWin3x's zips hold the game's C: in a
+             * folder of its name; MOUNT C of the zip alone would put it in
+             * C:\Folder, where Windows' INI files do not look) */
+            std::string zip_subdir;
+            if (!is_physfs) {
+                std::string low = temp_line;
+                for (auto &c : low) c = (char)tolower((unsigned char)c);
+                for (size_t p = low.find(".zip"); p != std::string::npos; p = low.find(".zip", p + 4)) {
+                    const size_t end = p + 4;
+                    if (end >= temp_line.size() || (temp_line[end] != '/' && temp_line[end] != '\\')) continue;
+                    const std::string arc = temp_line.substr(0, end);
+                    struct stat st;
+                    if (stat(arc.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
+                        zip_subdir = temp_line.substr(end + 1);
+                        temp_line = arc;
+                        break;
+                    }
+                }
+            }
+#endif
             //Win32 : strip tailing backslashes
             //os2: some special drive check
             //rest: substitute ~ for home
@@ -1725,6 +1747,13 @@ public:
                         delete newdrive;
                         return;
                     }
+#if defined(__LIBRETRO__)
+                    if (!zip_subdir.empty() && !static_cast<physfsDrive*>(newdrive)->setSubdir(zip_subdir.c_str())) {
+                        if (!quiet) WriteOut("No folder %s in the archive.\n", zip_subdir.c_str());
+                        delete newdrive;
+                        return;
+                    }
+#endif
 #else
                     WriteOut("Physfs not supported\n");
                     return;

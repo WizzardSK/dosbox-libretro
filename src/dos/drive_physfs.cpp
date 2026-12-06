@@ -367,6 +367,31 @@ physfsDrive::~physfsDrive(void) {
 	}
 }
 
+bool physfsDrive::setSubdir(const char * sub) {
+	std::string s = sub;
+	for (auto &c : s) if (c == '/') c = '\\';
+	while (!s.empty() && s.front() == '\\') s.erase(0, 1);
+	while (!s.empty() && s.back() == '\\') s.pop_back();
+	if (s.empty()) return true;
+	if (strlen(basedir) + s.size() + 2 >= CROSS_LEN) return false;
+	/* the folder's name as the archive spells it (the dir cache matches
+	 * it without case), then checked to be a folder */
+	char expanded[CROSS_LEN];
+	snprintf(expanded, sizeof(expanded), "%s%s", basedir, s.c_str());
+	CROSS_FILENAME(expanded);
+	dirCache.ExpandName(expanded);
+	char check[CROSS_LEN];
+	strcpy(check, expanded);
+	normalize(check, basedir);
+	PHYSFS_Stat statbuf;
+	if (!PHYSFS_stat(check, &statbuf) || statbuf.filetype != PHYSFS_FILETYPE_DIRECTORY) return false;
+	strcpy(basedir, expanded);
+	for (char *c = basedir; *c; c++) if (*c == '/') *c = '\\';
+	strcat(basedir, "\\");
+	dirCache.SetBaseDir(basedir, this);
+	return true;
+}
+
 const char *physfsDrive::getOverlaydir(void) {
 	static const char *overlaydir = PHYSFS_getWriteDir();
 	return overlaydir;
