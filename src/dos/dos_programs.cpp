@@ -1727,6 +1727,13 @@ public:
                     delete newdrive;
                     return;
                 }
+#if defined(__LIBRETRO__)
+                if (is_physfs && !zip_subdir.empty() && !static_cast<physfsDrive*>(newdrive)->setSubdir(zip_subdir.c_str())) {
+                    if (!quiet) WriteOut("No folder %s in the archive.\n", zip_subdir.c_str());
+                    delete newdrive;
+                    return;
+                }
+#endif
             } else {
                 /* Give a warning when mount c:\ or the / */
                 if (mountwarning && !quiet && !nowarn) {
