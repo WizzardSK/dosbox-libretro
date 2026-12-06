@@ -1372,11 +1372,22 @@ bool Overlay_Drive::SetFileAttr(const char * name,uint16_t attr) {
 		if (hand) {
 			if (logoverlay) LOG_MSG("overlay file opened %s",temp_name);
 			FILE * layfile=NULL;
+			/* the file's folders made in the overlay first (Windows 3.1
+			 * setting attributes of WINDOWS\WIN386.SWP before anything
+			 * else was written to WINDOWS: the copy could not be created
+			 * and was written through a null FILE) */
+			Sync_leading_dirs(name);
 			host_name = CodePageGuestToHost(overtmpname);
 #ifdef host_cnv_use_wchar
 			if (host_name!=NULL) layfile=_wfopen(host_name,_HT("wb"));
 #endif
+			if (layfile==NULL) layfile=fopen_wrap(overtmpname,"wb");
 			if (layfile==NULL) layfile=fopen_wrap(overlayname,"wb");
+			if (layfile==NULL) {
+				fclose(hand);
+				DOS_SetError(DOSERR_ACCESS_DENIED);
+				return false;
+			}
 			int numr,numw;
 			char buffer[1000];
 			while(feof(hand)==0) {
@@ -1595,6 +1606,7 @@ bool Overlay_Drive::add_special_file_to_disk(const char* dosname, const char* op
 		}
 	}
 	if (!f) E_Exit("Failed creation of %s",overlayname);
+	if (!f) return false; /* E_Exit returns in the libretro core */
     if (!strcmp(operation, "ATR")) {
         size_t len = 0;
         if (isdir != !(value & DOS_ATTR_ARCHIVE)) len |= 1;
